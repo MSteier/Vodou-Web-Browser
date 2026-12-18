@@ -28,13 +28,18 @@ running inside the container. Works the same on Windows, macOS, and Linux.
 
 ## Tags
 - `latest` — most recent build (includes the built-in web viewer)
-- `1.54.16` — pinned version
+- `1.54.17` — pinned version
 
 Tags match Vodou's own version. A rebuild of the same Vodou version (a newer base
 image or security-patched system packages) gets a revision suffix instead:
 `1.54.10-r1`, `1.54.10-r2`, and so on. Same browser, updated image.
 
 ## Changelog
+- **1.54.17** — Fixes **Too Many Requests** on SearXNG search sites, including
+  search.misttechnologies.net: Vodou now sends a standard Accept-Language
+  header (`en-US,en;q=0.9`) like other browsers, so SearXNG's bot detection
+  no longer mistakes it for a script. Location & region emulation still
+  overrides it when turned on.
 - **1.54.16** — Choosing **Cowl** or **SearXNG (local)** in ☰ → Settings →
   Search engine now switches the start page too, and the local option works
   from inside the container (bridged to the SearXNG stack on your computer).
