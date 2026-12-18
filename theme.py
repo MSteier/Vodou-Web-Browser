@@ -15,10 +15,11 @@ choice is persisted to ~/.vodou/theme.json.
 from __future__ import annotations
 
 import json
+import os
 from dataclasses import dataclass
 from pathlib import Path
 
-from PyQt6.QtCore import QPointF, QRectF, Qt
+from PyQt6.QtCore import QEvent, QObject, QPointF, QRectF, Qt
 from PyQt6.QtGui import (
     QBrush,
     QColor,
@@ -30,7 +31,7 @@ from PyQt6.QtGui import (
     QPen,
     QPixmap,
 )
-from PyQt6.QtWidgets import QApplication
+from PyQt6.QtWidgets import QApplication, QMenu
 
 PREFS_FILE = Path.home() / ".vodou" / "theme.json"
 
@@ -140,7 +141,21 @@ def save_prefs(theme_name: str, mode: str) -> None:
         pass  # a non-writable config dir must not break theming
 
 
-def build_qss(p: Palette) -> str:
+def build_qss(p: Palette, close_icon: str = "") -> str:
+    # Two-layer chrome (2020s Chrome/Edge look): the tab strip is the darker
+    # back layer; the active tab, toolbar and bookmarks bar share one lighter
+    # "sheet" so the selected tab visibly flows into the address row.
+    strip = p.bg
+    sheet = p.surface
+    close_rule = (f"image: url({close_icon});" if close_icon else "")
+    # Mist brand trio for the title-bar gradient, faded into the strip.
+    light = _readable_on(p.bg) != "#ffffff"
+    fade = 0.30 if light else 0.42
+    mist_green = _mix(strip, "#2fbf7f", fade)
+    mist_purple = _mix(strip, "#8f6bff", fade)
+    mist_blue = _mix(strip, "#3d8bff", fade)
+    cap_hover = "rgba(0,0,0,22)" if light else "rgba(255,255,255,26)"
+    cap_press = "rgba(0,0,0,40)" if light else "rgba(255,255,255,44)"
     return f"""
 * {{
     font-family: "Segoe UI Variable Text", "Segoe UI", "Cantarell",
@@ -150,18 +165,44 @@ def build_qss(p: Palette) -> str:
 
 QMainWindow, QDialog {{ background: {p.bg}; }}
 
-QToolBar {{
-    background: {p.bg};
+/* Custom title bar (Windows): faded Mist gradient — green → purple → blue,
+   each blended mostly into the chrome so it reads as a tint, not a banner. */
+QWidget#titleBar {{
+    background: qlineargradient(x1:0, y1:0, x2:1, y2:0,
+        stop:0 {mist_green}, stop:0.5 {mist_purple}, stop:1 {mist_blue});
+}}
+QLabel#titleBarText {{
+    color: {p.text};
+    background: transparent;
+    font-size: 9pt;
+}}
+QToolButton[winButton="true"] {{
+    background: transparent;
     border: none;
-    padding: 5px 8px;
-    spacing: 3px;
+    border-radius: 0;
+    padding: 0;
+}}
+QToolButton[winButton="true"]:hover,
+QToolButton#winMax[ncHover="true"] {{ background: {cap_hover}; }}
+QToolButton[winButton="true"]:pressed,
+QToolButton#winMax[ncPressed="true"] {{ background: {cap_press}; }}
+QToolButton#winClose:hover {{ background: #c42b1c; }}
+QToolButton#winClose:pressed {{ background: #b22a1d; }}
+
+QToolBar {{
+    background: {sheet};
+    border: none;
+    padding: 6px 10px;
+    spacing: 4px;
 }}
 QToolBar QToolButton {{
     background: transparent;
     color: {p.text};
     border: none;
-    border-radius: 7px;
-    padding: 5px 9px;
+    border-radius: 16px;   /* round hover "puck", like Chrome/Edge */
+    padding: 6px;
+    min-width: 20px;
+    min-height: 20px;
     font-size: 12pt;
 }}
 QToolBar QToolButton:hover {{ background: {p.elevated}; }}
@@ -172,41 +213,65 @@ QLineEdit {{
     background: {p.surface};
     color: {p.text};
     border: 1px solid {p.border};
-    border-radius: 8px;
-    padding: 5px 10px;
+    border-radius: 15px;
+    padding: 5px 12px;
     selection-background-color: {p.accent};
 }}
 QLineEdit:focus {{ border: 1px solid {p.accent}; }}
 QLineEdit#urlBar {{
-    border-radius: 16px;
-    padding: 6px 14px;
+    background: {strip};
+    border: 2px solid transparent;
+    border-radius: 19px;
+    padding: 7px 16px;
+    margin: 0 6px;
+    min-height: 20px;
     font-size: 10.5pt;
 }}
-QLineEdit#urlBar:focus {{ background: {p.elevated}; }}
+QLineEdit#urlBar:hover {{ background: {p.elevated}; }}
+QLineEdit#urlBar:focus {{
+    background: {sheet};
+    border: 2px solid {p.accent};
+}}
 
-QWidget#tabStrip {{ background: {p.bg}; }}
-QTabBar {{ background: {p.bg}; }}
+QWidget#tabStrip {{ background: {strip}; }}
+QTabBar {{ background: {strip}; }}
 QTabBar::tab {{
     background: transparent;
     color: {p.muted};
-    padding: 7px 14px;
-    margin: 0 2px;
-    border-top-left-radius: 8px;
-    border-top-right-radius: 8px;
+    padding: 7px 12px 7px 16px;
+    margin: 6px 2px;
+    border-radius: 15px;   /* ~half the tab height = full pill */
+    min-width: 90px;
     max-width: 220px;
 }}
-QTabBar::tab:hover {{ background: {p.surface}; color: {p.text}; }}
-QTabBar::tab:selected {{
+QTabBar::tab:hover:!selected {{
     background: {p.elevated};
     color: {p.text};
-    border-bottom: 2px solid {p.accent};
 }}
+QTabBar::tab:selected {{
+    background: {sheet};
+    color: {p.text};
+    font-weight: 600;
+}}
+QTabBar::close-button {{
+    {close_rule}
+    subcontrol-position: right;
+    border-radius: 8px;
+    padding: 2px;
+    margin-left: 6px;
+}}
+QTabBar::close-button:hover {{ background: {p.elevated}; }}
+QTabBar::scroller {{ width: 26px; }}
+QTabBar QToolButton {{
+    background: {strip}; border: none; border-radius: 12px;
+}}
+QTabBar QToolButton:hover {{ background: {p.elevated}; }}
 
 QToolButton#newTabButton {{
     background: transparent;
     border: none;
-    border-radius: 7px;
-    padding: 4px 8px;
+    border-radius: 15px;
+    padding: 6px;
     margin: 0 2px 0 4px;
 }}
 QToolButton#newTabButton:hover {{ background: {p.elevated}; }}
@@ -214,18 +279,18 @@ QToolButton#newTabButton:pressed {{ background: {p.accent_dim}; }}
 
 /* Bookmarks bar under the address bar. */
 QToolBar#bookmarkBar {{
-    background: {p.bg};
+    background: {sheet};
     border: none;
-    border-top: 1px solid {p.border};
-    padding: 2px 6px;
+    border-bottom: 1px solid {p.border};
+    padding: 0 10px 4px 10px;
     spacing: 1px;
 }}
 QToolBar#bookmarkBar QToolButton {{
     background: transparent;
     color: {p.muted};
     border: none;
-    border-radius: 6px;
-    padding: 3px 9px;
+    border-radius: 13px;
+    padding: 5px 12px;
     font-size: 9pt;
 }}
 QToolBar#bookmarkBar QToolButton:hover {{
@@ -250,19 +315,20 @@ QMenu {{
     background: {p.surface};
     color: {p.text};
     border: 1px solid {p.border};
-    border-radius: 8px;
-    padding: 6px;
+    border-radius: 16px;
+    padding: 8px;
 }}
-QMenu::item {{ padding: 6px 24px; border-radius: 6px; }}
-QMenu::item:selected {{ background: {p.accent_dim}; }}
-QMenu::separator {{ height: 1px; background: {p.border}; margin: 5px 8px; }}
+QMenu::item {{ padding: 8px 28px 8px 16px; border-radius: 11px; }}
+QMenu::item:selected {{ background: {p.elevated}; color: {p.text}; }}
+QMenu::item:disabled {{ color: {p.muted}; }}
+QMenu::separator {{ height: 1px; background: {p.border}; margin: 6px 14px; }}
 
 QPushButton {{
     background: {p.elevated};
     color: {p.text};
     border: 1px solid {p.border};
-    border-radius: 8px;
-    padding: 6px 16px;
+    border-radius: 16px;
+    padding: 7px 20px;
 }}
 QPushButton:hover {{ background: {p.elevated}; border-color: {p.accent_dim}; }}
 QPushButton:pressed {{ background: {p.accent_dim}; }}
@@ -273,7 +339,7 @@ QTableWidget, QTreeWidget {{
     background: {p.surface};
     color: {p.text};
     border: 1px solid {p.border};
-    border-radius: 8px;
+    border-radius: 14px;
     gridline-color: transparent;
     alternate-background-color: {p.elevated};
     selection-background-color: {p.accent_dim};
@@ -289,7 +355,7 @@ QHeaderView::section {{
 }}
 
 QScrollBar:vertical {{
-    background: transparent; width: 10px; margin: 2px;
+    background: transparent; width: 8px; margin: 2px;
 }}
 QScrollBar::handle:vertical {{
     background: {p.border}; border-radius: 4px; min-height: 30px;
@@ -297,7 +363,7 @@ QScrollBar::handle:vertical {{
 QScrollBar::handle:vertical:hover {{ background: {p.muted}; }}
 QScrollBar::add-line:vertical, QScrollBar::sub-line:vertical {{ height: 0; }}
 QScrollBar:horizontal {{
-    background: transparent; height: 10px; margin: 2px;
+    background: transparent; height: 8px; margin: 2px;
 }}
 QScrollBar::handle:horizontal {{
     background: {p.border}; border-radius: 4px; min-width: 30px;
@@ -307,14 +373,15 @@ QScrollBar::add-line:horizontal, QScrollBar::sub-line:horizontal {{ width: 0; }}
 QSpinBox, QCheckBox {{ color: {p.text}; }}
 QSpinBox {{
     background: {p.surface}; border: 1px solid {p.border};
-    border-radius: 6px; padding: 4px 6px;
+    border-radius: 12px; padding: 4px 10px;
 }}
 
 QToolTip {{
     background: {p.surface};
     color: {p.text};
     border: 1px solid {p.border};
-    padding: 5px 8px;
+    border-radius: 8px;
+    padding: 6px 10px;
 }}
 
 QWidget#devtoolsHeader {{
@@ -333,7 +400,7 @@ QToolButton#devtoolsClose {{
     color: {p.muted};
     background: transparent;
     border: none;
-    border-radius: 6px;
+    border-radius: 12px;
     font-size: 11pt;
 }}
 QToolButton#devtoolsClose:hover {{
@@ -356,8 +423,8 @@ QToolButton#splitBarBtn {{
     color: {p.text};
     background: transparent;
     border: none;
-    border-radius: 6px;
-    padding: 3px 10px;
+    border-radius: 12px;
+    padding: 3px 12px;
 }}
 QToolButton#splitBarBtn:hover {{ background: {p.elevated}; }}
 QToolButton#splitBarBtn:pressed {{ background: {p.accent_dim}; }}
@@ -370,8 +437,8 @@ QToolButton#splitPaneBtn {{
     color: {p.muted};
     background: transparent;
     border: none;
-    border-radius: 5px;
-    padding: 1px 6px;
+    border-radius: 10px;
+    padding: 1px 7px;
     font-size: 10pt;
 }}
 QToolButton#splitPaneBtn:hover {{ background: {p.elevated}; color: {p.text}; }}
@@ -411,8 +478,8 @@ QComboBox#aiModelCombo {{
     color: {p.text};
     background: {p.elevated};
     border: 1px solid {p.border};
-    border-radius: 6px;
-    padding: 1px 6px;
+    border-radius: 11px;
+    padding: 2px 10px;
     font-size: 8.5pt;
     font-family: Consolas, "JetBrains Mono", "Ubuntu Mono",
                  "DejaVu Sans Mono", monospace;
@@ -431,7 +498,7 @@ QToolButton#aiClose {{
     color: {p.muted};
     background: transparent;
     border: none;
-    border-radius: 6px;
+    border-radius: 12px;
     font-size: 11pt;
 }}
 QToolButton#aiClose:hover {{
@@ -454,8 +521,8 @@ QLineEdit#aiInput {{
     background: {p.elevated};
     color: {p.text};
     border: 1px solid {p.border};
-    border-radius: 6px;
-    padding: 5px 10px;
+    border-radius: 16px;
+    padding: 6px 14px;
     font-size: 10.5pt;
 }}
 QLineEdit#aiInput:focus {{ border-color: {p.accent}; }}
@@ -463,8 +530,8 @@ QWidget#aiPanel QPushButton {{
     background: {p.elevated};
     color: {p.text};
     border: 1px solid {p.border};
-    border-radius: 6px;
-    padding: 4px 12px;
+    border-radius: 14px;
+    padding: 5px 16px;
 }}
 QWidget#aiPanel QPushButton:hover {{ background: {p.accent}; color: {p.on_accent}; }}
 QWidget#aiPanel QPushButton:disabled {{ color: {p.muted}; background: {p.surface}; }}
@@ -531,6 +598,50 @@ def draw_muted_brand_mark(p: QPainter, mode: str, size_px: float) -> None:
     _draw_brand_mark(p, grid_px=size_px, top=top, bottom=bottom)
 
 
+def _close_glyph_file(color: str) -> str:
+    """Render a thin themed "x" for tab close buttons to a cached PNG and
+    return its path in QSS url() form ('' on failure — Qt's default X is
+    then used). QSS can only take images from files, hence the cache."""
+    try:
+        out_dir = PREFS_FILE.parent / "ui"
+        out_dir.mkdir(parents=True, exist_ok=True)
+        path = out_dir / f"close-{color.lstrip('#')}.png"
+        if not path.exists():
+            pm = QPixmap(48, 48)
+            pm.fill(Qt.GlobalColor.transparent)
+            painter = QPainter(pm)
+            painter.setRenderHint(QPainter.RenderHint.Antialiasing)
+            pen = QPen(QColor(color), 4.5)
+            pen.setCapStyle(Qt.PenCapStyle.RoundCap)
+            painter.setPen(pen)
+            painter.drawLine(QPointF(15, 15), QPointF(33, 33))
+            painter.drawLine(QPointF(33, 15), QPointF(15, 33))
+            painter.end()
+            if not pm.save(str(path), "PNG"):
+                return ""
+        return path.as_posix()
+    except OSError:
+        return ""
+
+
+class _RoundPopupFilter(QObject):
+    """Make popup menus' native windows transparent so the rounded QSS corners
+    show the desktop behind them instead of square dark/light corners.
+    Applied app-wide at Polish time, i.e. before each menu is first shown."""
+
+    def eventFilter(self, obj, event):  # noqa: N802 (Qt override)
+        # Attribute only: changing window *flags* here (setWindowFlag) makes
+        # Qt re-parent the menu while it is still iterating the widget tree
+        # during polish, which crashed Vodou on window.show(). Menus are
+        # already frameless popups on Windows, so the flags weren't needed.
+        if event.type() == QEvent.Type.Polish and isinstance(obj, QMenu):
+            obj.setAttribute(Qt.WidgetAttribute.WA_TranslucentBackground, True)
+        return False
+
+
+_popup_filter: _RoundPopupFilter | None = None
+
+
 def make_app_icon() -> QIcon:
     pixmap = QPixmap(128, 128)
     pixmap.fill(Qt.GlobalColor.transparent)
@@ -552,6 +663,13 @@ def apply_theme(app: QApplication, theme_name: str | None = None,
     p = build_palette(theme_name, mode)
 
     app.setStyle("Fusion")
+
+    global _popup_filter
+    # VODOU_ROUND_MENUS=0 turns the transparent-menu-corner hook off.
+    if (_popup_filter is None
+            and os.environ.get("VODOU_ROUND_MENUS", "1") != "0"):
+        _popup_filter = _RoundPopupFilter(app)
+        app.installEventFilter(_popup_filter)
 
     palette = QPalette()
     roles = {
@@ -577,7 +695,7 @@ def apply_theme(app: QApplication, theme_name: str | None = None,
                      QPalette.ColorRole.ButtonText, QColor(p.muted))
     app.setPalette(palette)
 
-    app.setStyleSheet(build_qss(p))
+    app.setStyleSheet(build_qss(p, _close_glyph_file(p.muted)))
     app.setWindowIcon(make_app_icon())
 
     _apply_page_color_scheme(app, mode)
