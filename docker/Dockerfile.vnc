@@ -39,7 +39,7 @@ RUN apt-get update && apt-get install --no-install-recommends -y \
         libxcomposite1 libxdamage1 libxrandr2 libxi6 libxtst6 libxcursor1 \
         libnss3 libnspr4 libasound2t64 libpulse0 \
         libgssapi-krb5-2 \
-        fonts-dejavu-core fontconfig \
+        fonts-dejavu-core fonts-noto-color-emoji fontconfig \
         xvfb x11-utils evilwm x11vnc socat tini \
     && rm -rf /var/lib/apt/lists/*
 
