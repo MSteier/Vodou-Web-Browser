@@ -42,6 +42,8 @@ from cryptography.hazmat.primitives.kdf.hkdf import HKDF
 from cryptography.hazmat.primitives.kdf.scrypt import Scrypt
 
 from authenticator import Authenticator, AuthenticatorError
+from memseal import SealedKey
+
 
 VAULT_DIR = Path.home() / ".vodou"
 VAULT_FILE = VAULT_DIR / "vault.dat"
@@ -154,7 +156,8 @@ class Vault:
         self.path = path
         self._fernet: Fernet | None = None       # at-rest key (master-derived)
         self._key: bytes | None = None           # same key, raw, for rekeying
-        self._session: Fernet | None = None      # ephemeral in-memory key
+        # Ephemeral in-memory key, itself sealed in RAM (see memseal.py).
+        self._session: SealedKey | None = None
         # Metadata only: the `password` field of every entry here is "".
         self._entries: list[Entry] = []
         # Parallel to _entries: each password sealed under the session key.
@@ -197,6 +200,8 @@ class Vault:
     def lock(self) -> None:
         self._fernet = None
         self._key = None
+        if self._session is not None:
+            self._session.wipe()
         self._session = None
         self._entries = []
         self._secrets = []
@@ -222,11 +227,20 @@ class Vault:
 
     # -- in-memory secret sealing ----------------------------------------
 
+    def _new_session(self) -> None:
+        """Replace the per-session key with a fresh one, sealed in RAM."""
+        if self._session is not None:
+            self._session.wipe()
+        self._session = SealedKey(Fernet.generate_key())
+
     def _seal(self, plaintext: str) -> bytes:
-        return self._session.encrypt(plaintext.encode("utf-8"))
+        # The session key is unsealed only for the duration of this call.
+        with self._session.unsealed() as key:
+            return Fernet(key).encrypt(plaintext.encode("utf-8"))
 
     def _open(self, token: bytes) -> str:
-        return self._session.decrypt(token).decode("utf-8")
+        with self._session.unsealed() as key:
+            return Fernet(key).decrypt(token).decode("utf-8")
 
     def _ingest(self, full_entries: list[Entry]) -> None:
         """Take plaintext entries, seal each password, keep metadata blank."""
@@ -260,7 +274,7 @@ class Vault:
         self._pw_raw = pw_raw
         self._key = _fernet_key(pw_raw, None)
         self._fernet = Fernet(self._key)
-        self._session = Fernet(Fernet.generate_key())
+        self._new_session()
         self._salt = salt
         self._entries = []
         self._secrets = []
@@ -328,7 +342,7 @@ class Vault:
         self._factor_secret = factor_secret
         self._hmac_salt = hmac_salt
         self._authenticators = authenticators
-        self._session = Fernet(Fernet.generate_key())
+        self._new_session()
         self._salt = salt
         self._kdf = kdf
         self._ingest([Entry(**e) for e in json.loads(raw)])
