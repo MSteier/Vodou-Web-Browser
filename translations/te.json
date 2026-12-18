@@ -317,7 +317,7 @@
   "Website": "వెబ్‌సైట్",
   "Website Safety": "వెబ్‌సైట్ భద్రత",
   "What changed:": "ఏమి మారింది:",
-  "Where address-bar searches go. SearXNG (local) keeps queries on your machine; the others are external services.": "చిరునామా-బార్ శోధనలు ఎక్కడికి వెళ్తాయి. SearXNG (స్థానిక) ప్రశ్నలను మీ కంప్యూటర్‌లో ఉంచుతుంది; ఇతరులు బాహ్య సేవలు.",
+  "Where address-bar searches go. Cowl hides your IP address from search engines; SearXNG (local) keeps queries on your machine; the others are external services.": "చిరునామా-బార్ శోధనలు ఎక్కడికి వెళ్తాయి. Cowl మీ IP చిరునామాను శోధన ఇంజిన్‌ల నుండి దాచుతుంది; SearXNG (స్థానిక) ప్రశ్నలను మీ కంప్యూటర్‌లో ఉంచుతుంది; ఇతరులు బాహ్య సేవలు.",
   "Wrong password": "తప్పు పాస్‌వర్డ్",
   "Your home page, startup page and search engine are signed and restored if anything changes them on disk. Review what was blocked.": "మీ హోమ్ పేజీ, స్టార్టప్ పేజీ మరియు శోధన ఇంజిన్ సంతకం చేయబడ్డాయి మరియు డిస్క్‌లో వాటిని ఏదైనా మార్చితే పునరుద్ధరించబడతాయి. ఏమి బ్లాక్ చేయబడిందో సమీక్షించండి.",
   "Zoom": "జూమ్",
@@ -433,8 +433,8 @@
   "Next": "తరువాత",
   "Pick a theme": "ఒక థీమ్‌ను ఎంచుకోండి",
   "Skip": "దాటవేయి",
-  "This is what Vodou's address bar searches with. SearXNG (selected) runs locally and never shares your query with a third party.": "Vodou యొక్క అడ్రస్ బార్ శోధనకు దీనిని ఉపయోగిస్తుంది. SearXNG (ఎంచుకోబడింది) స్థానికంగా నడుస్తుంది మరియు మీ ప్రశ్నను ఎప్పుడూ మూడవ పక్షంతో భాగస్వామ్యం చేయదు.",
-  "Vodou is a privacy-first browser: an encrypted password vault, private search through your own local SearXNG instance, on-device AI summaries that never leave your machine, and no telemetry. The next few screens set up the basics — every one of them can be changed later from the ☰ menu.": "Vodou అనేది గోప్యతకు ప్రాధాన్యతనిచ్చే బ్రౌజర్: ఎన్‌క్రిప్ట్ చేసిన పాస్‌వర్డ్ వాల్ట్, మీ స్వంత లోకల్ SearXNG ఇన్‌స్టాన్స్ ద్వారా ప్రైవేట్ శోధన, మీ పరికరాన్ని ఎప్పుడూ వదలని ఆన్-డివైస్ AI సారాంశాలు, మరియు టెలిమెట్రీ లేదు. తరువాతి కొన్ని స్క్రీన్‌లు ప్రాథమికాలను సెటప్ చేస్తాయి — వీటిలో ప్రతి ఒక్కటి తర్వాత ☰ మెనూ నుండి మార్చుకోవచ్చు.",
+  "This is what Vodou's address bar searches with. Cowl (selected) is a private SearXNG search that never shows search engines your IP address. SearXNG (local) keeps your queries entirely on your machine.": "Vodou యొక్క అడ్రస్ బార్ శోధనకు దీనిని ఉపయోగిస్తుంది. Cowl (ఎంచుకోబడింది) అనేది ప్రైవేట్ SearXNG శోధన, ఇది శోధన ఇంజిన్‌లకు మీ IP చిరునామాను ఎప్పుడూ చూపదు. SearXNG (స్థానిక) మీ ప్రశ్నలను పూర్తిగా మీ కంప్యూటర్‌లోనే ఉంచుతుంది.",
+  "Vodou is a privacy-first browser: an encrypted password vault, private search through Cowl or your own SearXNG instance, on-device AI summaries that never leave your machine, and no telemetry. The next few screens set up the basics — every one of them can be changed later from the ☰ menu.": "Vodou అనేది గోప్యతకు ప్రాధాన్యతనిచ్చే బ్రౌజర్: ఎన్‌క్రిప్ట్ చేసిన పాస్‌వర్డ్ వాల్ట్, Cowl లేదా మీ స్వంత SearXNG ఇన్‌స్టాన్స్ ద్వారా ప్రైవేట్ శోధన, మీ పరికరాన్ని ఎప్పుడూ వదలని ఆన్-డివైస్ AI సారాంశాలు, మరియు టెలిమెట్రీ లేదు. తరువాతి కొన్ని స్క్రీన్‌లు ప్రాథమికాలను సెటప్ చేస్తాయి — వీటిలో ప్రతి ఒక్కటి తర్వాత ☰ మెనూ నుండి మార్చుకోవచ్చు.",
   "Welcome to Vodou": "Vodou కు స్వాగతం",
   "You're all set": "అన్నీ సిద్ధంగా ఉన్నాయి",
   "Bookmark import failed": "బుక్‌మార్క్ దిగుమతి విఫలమైంది",
@@ -459,5 +459,10 @@
   "Plugins": "ప్లగిన్‌లు",
   "Plugins come from Vodou's reviewed catalog — a trusted source. Each runs only on the sites listed and inside an isolated sandbox. Toggle the checkbox to enable a plugin; changes take effect on pages you load next (reload open tabs to apply now).": "ప్లగిన్‌లు Vodou యొక్క సమీక్షించిన జాబితా నుండి వస్తాయి — విశ్వసనీయ మూలం. ప్రతి ఒక్కటి జాబితా చేయబడిన సైట్‌లలో మాత్రమే, వేరుచేయబడిన సాండ్‌బాక్స్‌లో నడుస్తుంది. ప్లగిన్‌ను ఎనేబుల్ చేయడానికి చెక్‌బాక్స్‌ను టోగుల్ చేయండి; మార్పులు మీరు తర్వాత లోడ్ చేసే పేజీలలో అమలులోకి వస్తాయి (ఇప్పుడే వర్తింపజేయడానికి తెరిచిన టాబ్‌లను రీలోడ్ చేయండి).",
   "SHA-256 fingerprint of this plugin's code (tamper-evident identity).": "ఈ ప్లగిన్ కోడ్ యొక్క SHA-256 ఫింగర్‌ప్రింట్ (టాంపర్-ఎవిడెంట్ గుర్తింపు).",
-  "Sites": "సైట్‌లు"
+  "Sites": "సైట్‌లు",
+  "Allow Claude (MCP) access": "Claude (MCP) యాక్సెస్‌ను అనుమతించు",
+  "Let Claude use Vodou's search, bookmarks and tabs through the Vodou MCP server. Turning this off blocks every tool instantly.": "Vodou MCP సర్వర్ ద్వారా Vodou శోధన, బుక్‌మార్క్‌లు, ట్యాబ్‌లను Claude ఉపయోగించేలా అనుమతిస్తుంది. దీన్ని ఆఫ్ చేస్తే అన్ని టూల్స్ వెంటనే బ్లాక్ అవుతాయి.",
+  "Exit": "నిష్క్రమించు",
+  "Running in Docker: updates come as a new image. Click Copy, then paste these commands into a terminal on your computer (PowerShell on Windows) and run them. This page disconnects when the old container is removed; that's expected. If pasting doesn't work, open the noVNC panel on the left edge of this page: the commands are in its clipboard box.": "Docker‌లో నడుస్తోంది: అప్‌డేట్‌లు కొత్త ఇమేజ్‌గా వస్తాయి. “కాపీ చేయి”ని క్లిక్ చేసి, ఈ కమాండ్‌లను మీ కంప్యూటర్‌లోని టెర్మినల్‌లో (Windows‌లో PowerShell) పేస్ట్ చేసి అమలు చేయండి. పాత కంటైనర్ తీసివేయగానే ఈ పేజీ డిస్‌కనెక్ట్ అవుతుంది; అది సాధారణమే. పేస్ట్ పని చేయకపోతే, ఈ పేజీ ఎడమ అంచున ఉన్న noVNC ప్యానెల్‌ను తెరవండి: కమాండ్‌లు దాని క్లిప్‌బోర్డ్ బాక్స్‌లో ఉంటాయి.",
+  "Started Vodou with your own docker run options? Use that command for the last line instead, keeping the same -v volume so your bookmarks and vault carry over.": "మీ సొంత docker run ఎంపికలతో Vodou‌ను ప్రారంభించారా? చివరి లైన్‌కు బదులుగా అదే కమాండ్‌ను, అదే -v వాల్యూమ్‌తో ఉపయోగించండి, అప్పుడు మీ బుక్‌మార్క్‌లు మరియు వాల్ట్ అలాగే ఉంటాయి."
 }
