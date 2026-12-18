@@ -373,9 +373,11 @@ import secrets
 from urllib.parse import quote
 
 from PyQt6.QtCore import (
-    QEvent, QLibraryInfo, QMimeData, QPoint, QProcess, QSize, Qt, QTimer,
-    QTranslator, QUrl, QVariantAnimation, pyqtSignal, pyqtSlot,
+    QEvent, QFile, QIODevice, QLibraryInfo, QMimeData, QObject, QPoint,
+    QProcess, QSize, Qt, QTimer, QTranslator, QUrl, QVariantAnimation,
+    pyqtSignal, pyqtSlot,
 )
+from PyQt6.QtWebChannel import QWebChannel
 from PyQt6.QtGui import (
     QAction, QActionGroup, QColor, QCursor, QDrag, QIcon, QKeySequence,
     QPainter, QShortcut,
@@ -888,11 +890,29 @@ def _decode_data_url(s: str) -> tuple[bytes | None, str]:
         return None, "image/jpeg"
 
 
-class WebPage(QWebEnginePage):
-    """Page that turns token-prefixed console messages into capture events.
+class _CaptureBridge(QObject):
+    """Receives credential captures from the ApplicationWorld script.
 
-    Capture messages are consumed here and NEVER forwarded to the default
-    handler, so submitted passwords cannot end up on stderr or in logs.
+    Registered on a QWebChannel bound to APP_WORLD only, so page scripts in
+    the main world can neither see nor call it, and nothing passes through
+    the console (where DevTools would display it).
+    """
+
+    def __init__(self, page: "WebPage"):
+        super().__init__(page)
+        self._page = page
+
+    @pyqtSlot(str, str, str)
+    def capture(self, username: str, password: str, source_url: str) -> None:
+        self._page._on_capture(username, password, source_url)
+
+
+class WebPage(QWebEnginePage):
+    """Page that turns ApplicationWorld capture calls into capture events.
+
+    Credentials arrive over a private QWebChannel (see _CaptureBridge), never
+    through the console, so submitted passwords can't show up in DevTools,
+    on stderr, or in logs.
     """
 
     captured = pyqtSignal(str, str, str)  # username, password, host
@@ -901,7 +921,11 @@ class WebPage(QWebEnginePage):
         super().__init__(browser.profile, view)
         self.browser = browser
         self._view = view
-        self._capture_prefix = browser.capture_prefix
+        self._capture_bridge = _CaptureBridge(self)
+        self._capture_channel = QWebChannel(self)
+        self._capture_channel.registerObject(
+            "vodouCapture", self._capture_bridge)
+        self.setWebChannel(self._capture_channel, APP_WORLD)
         # True while the deceptive-site interstitial occupies this page, so its
         # own load and links aren't themselves re-inspected.
         self._interstitial_active = False
@@ -998,34 +1022,33 @@ class WebPage(QWebEnginePage):
         except RuntimeError:
             pass
 
+    def _on_capture(self, username: str, password: str,
+                    source_url: str) -> None:
+        username = str(username)[:256]
+        password = str(password)[:256]
+        if not password:
+            return
+        # source_url is location.href read by the capture script at the
+        # moment of submission, in the document that was actually submitted.
+        # Prefer it over view.url() (read later, in _on_captured): a fast
+        # post-login redirect can commit a new URL on this view before the
+        # async channel call is delivered, which would otherwise attribute
+        # the password just submitted on site A to site B and make two
+        # completely different passwords look "reused" between unrelated
+        # sites. Falls back to the view's current URL only if the source
+        # couldn't be parsed (e.g. an opaque origin).
+        host = QUrl(source_url).host().removeprefix("www.")
+        if not host:
+            host = self.url().host().removeprefix("www.")
+        self.captured.emit(username, password, host)
+
     def javaScriptConsoleMessage(self, level, message, line, source_id):
-        if message.startswith(self._capture_prefix):
-            try:
-                data = json.loads(message[len(self._capture_prefix):])
-                username = str(data.get("u", ""))[:256]
-                password = str(data.get("p", ""))[:256]
-            except (ValueError, TypeError, AttributeError):
-                return
-            if password:
-                # source_id is the URL of the document that was actually
-                # executing when console.log ran — set by the renderer at
-                # the moment of the call, and carried in the same IPC message
-                # as the capture itself. Prefer it over view.url() (read
-                # later, in _on_captured): a fast post-login redirect can
-                # commit a new URL on this view before the async console
-                # message is delivered, which would otherwise attribute the
-                # password just submitted on site A to site B and make two
-                # completely different passwords look "reused" between
-                # unrelated sites. Falls back to the view's current URL only
-                # if the source couldn't be parsed (e.g. an opaque origin).
-                host = QUrl(source_id).host().removeprefix("www.")
-                if not host:
-                    host = self.url().host().removeprefix("www.")
-                self.captured.emit(username, password, host)
+        # Credentials never come through here any more (see _CaptureBridge).
         # Everything else is dropped instead of forwarded: the default
         # handler writes page console output (which routinely includes
         # user data) to stderr/logs. DevTools has its own console feed,
         # so nothing is lost for debugging.
+        return
 
     def _on_permission_requested(self, permission) -> None:
         """Decide on a page's request to use a device/capability.
@@ -1881,17 +1904,25 @@ class BrowserWindow(QMainWindow):
         self._ai_chat: list[dict] = []           # ask-mode conversation
         self._ai_stream = ""                     # reply being streamed in
 
-        # Credential capture: random per-session token so pages can't forge
-        # capture messages; script runs in the isolated ApplicationWorld.
-        self.capture_prefix = f"__vodou_{secrets.token_urlsafe(16)}__:"
+        # Credential capture: the script runs in the isolated ApplicationWorld
+        # and reports over a QWebChannel bound to that world only (see
+        # WebPage/_CaptureBridge), so pages can't forge or read captures and
+        # nothing is ever written to the console.
+        channel_js = ""
+        _qwc = QFile(":/qtwebchannel/qwebchannel.js")
+        if _qwc.open(QIODevice.OpenModeFlag.ReadOnly):
+            channel_js = bytes(_qwc.readAll()).decode("utf-8")
+            _qwc.close()
+        else:
+            print("Vodou: qwebchannel.js not found; password capture is off.",
+                  file=sys.stderr)
         capture_script = QWebEngineScript()
         capture_script.setName("vodou-capture")
         capture_script.setInjectionPoint(
             QWebEngineScript.InjectionPoint.DocumentCreation)
         capture_script.setWorldId(APP_WORLD)
         capture_script.setRunsOnSubFrames(False)
-        capture_script.setSourceCode(
-            build_capture_script(self.capture_prefix))
+        capture_script.setSourceCode(build_capture_script(channel_js))
         self.profile.scripts().insert(capture_script)
 
         # Firefox-identity JS quirk for Google's sign-in pages (see
