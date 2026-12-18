@@ -210,7 +210,7 @@ CATALOG: dict[str, Plugin] = {p.id: p for p in _CATALOG_LIST}
 REPLIKA_DEFLICKER = replace(
     CATALOG["deflicker-blur"],
     id="replika-deflicker",
-    matches=("my.replika.ai",),
+    matches=("my.replika.ai", "my.replika.com"),
 )
 
 

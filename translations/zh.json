@@ -81,7 +81,7 @@
   "Vodou's language will change to {name}.": "Vodou 的语言将更改为{name}。",
   "Vodou's own menus and dialogs. Translations are machine-translated and not yet reviewed by a native speaker of each language.": "Vodou 自身的菜单和对话框。翻译内容由机器翻译生成，尚未经过各语言母语者的审核。",
   "Warn before opening sites on public phishing/malware lists. Checked entirely on your device — nothing about your browsing is ever sent out.": "在打开列于公开钓鱼/恶意软件名单中的网站前发出警告。完全在你的设备上检查——关于你浏览情况的任何内容都绝不会发送出去。",
-  "Where address-bar searches go. SearXNG (local) keeps queries on your machine; the others are external services.": "地址栏搜索的去向。SearXNG（本地）将查询保留在你的设备上；其他均为外部服务。",
+  "Where address-bar searches go. Cowl hides your IP address from search engines; SearXNG (local) keeps queries on your machine; the others are external services.": "地址栏搜索的去向。Cowl 向搜索引擎隐藏你的 IP 地址；SearXNG（本地）将查询保留在你的设备上；其他均为外部服务。",
   "Your home page, startup page and search engine are signed and restored if anything changes them on disk. Review what was blocked.": "你的主页、启动页和搜索引擎均已签名，如果磁盘上有任何更改，将会被还原。查看被阻止的更改。",
   "Zoom": "缩放",
   "Zoom in": "放大",
@@ -433,8 +433,8 @@
   "Next": "下一步",
   "Pick a theme": "选择主题",
   "Skip": "跳过",
-  "This is what Vodou's address bar searches with. SearXNG (selected) runs locally and never shares your query with a third party.": "这就是 Vodou 地址栏用于搜索的方式。SearXNG（已选中）在本地运行，绝不会将您的查询分享给第三方。",
-  "Vodou is a privacy-first browser: an encrypted password vault, private search through your own local SearXNG instance, on-device AI summaries that never leave your machine, and no telemetry. The next few screens set up the basics — every one of them can be changed later from the ☰ menu.": "Vodou 是一款以隐私为先的浏览器：加密密码保险箱、通过您自己的本地 SearXNG 实例进行的私密搜索、永不离开您设备的本机 AI 摘要，以及无遥测。接下来的几个屏幕用于设置基础项 — 每一项之后都可以在 ☰ 菜单中更改。",
+  "This is what Vodou's address bar searches with. Cowl (selected) is a private SearXNG search that never shows search engines your IP address. SearXNG (local) keeps your queries entirely on your machine.": "这就是 Vodou 地址栏用于搜索的方式。Cowl（已选中）是基于 SearXNG 的私密搜索，绝不会向搜索引擎暴露您的 IP 地址。SearXNG（本地）将您的查询完全保留在您的设备上。",
+  "Vodou is a privacy-first browser: an encrypted password vault, private search through Cowl or your own SearXNG instance, on-device AI summaries that never leave your machine, and no telemetry. The next few screens set up the basics — every one of them can be changed later from the ☰ menu.": "Vodou 是一款以隐私为先的浏览器：加密密码保险箱、通过 Cowl 或您自己的 SearXNG 实例进行的私密搜索、永不离开您设备的本机 AI 摘要，以及无遥测。接下来的几个屏幕用于设置基础项 — 每一项之后都可以在 ☰ 菜单中更改。",
   "Welcome to Vodou": "欢迎使用 Vodou",
   "You're all set": "一切就绪",
   "Bookmark import failed": "书签导入失败",
@@ -459,5 +459,10 @@
   "Plugins": "插件",
   "Plugins come from Vodou's reviewed catalog — a trusted source. Each runs only on the sites listed and inside an isolated sandbox. Toggle the checkbox to enable a plugin; changes take effect on pages you load next (reload open tabs to apply now).": "插件来自 Vodou 审核过的目录 — 一个可信来源。每个插件只在列出的网站上运行，并处于隔离的沙盒中。勾选复选框以启用插件；更改会在您下次加载的页面上生效（重新加载已打开的标签页可立即应用）。",
   "SHA-256 fingerprint of this plugin's code (tamper-evident identity).": "该插件代码的 SHA-256 指纹（防篡改标识）。",
-  "Sites": "网站"
+  "Sites": "网站",
+  "Allow Claude (MCP) access": "允许 Claude (MCP) 访问",
+  "Let Claude use Vodou's search, bookmarks and tabs through the Vodou MCP server. Turning this off blocks every tool instantly.": "允许 Claude 通过 Vodou MCP 服务器使用 Vodou 的搜索、书签和标签页。关闭后会立即阻止所有工具。",
+  "Exit": "退出",
+  "Running in Docker: updates come as a new image. Click Copy, then paste these commands into a terminal on your computer (PowerShell on Windows) and run them. This page disconnects when the old container is removed; that's expected. If pasting doesn't work, open the noVNC panel on the left edge of this page: the commands are in its clipboard box.": "正在 Docker 中运行：更新以新镜像的形式提供。点击“复制”，然后把这些命令粘贴到你电脑上的终端（Windows 上为 PowerShell）中运行。删除旧容器时此页面会断开连接，这是正常的。如果无法粘贴，请打开此页面左边缘的 noVNC 面板：命令就在其剪贴板框中。",
+  "Started Vodou with your own docker run options? Use that command for the last line instead, keeping the same -v volume so your bookmarks and vault carry over.": "用自己的 docker run 选项启动过 Vodou？请改用那条命令代替最后一行，并保留相同的 -v 卷，这样书签和保险箱都会保留。"
 }

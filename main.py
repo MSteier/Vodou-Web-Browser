@@ -373,9 +373,11 @@ import secrets
 from urllib.parse import quote
 
 from PyQt6.QtCore import (
-    QEvent, QLibraryInfo, QMimeData, QPoint, QProcess, QSize, Qt, QTimer,
-    QTranslator, QUrl, QVariantAnimation, pyqtSignal, pyqtSlot,
+    QEvent, QFile, QIODevice, QLibraryInfo, QMimeData, QObject, QPoint,
+    QProcess, QSize, Qt, QTimer, QTranslator, QUrl, QVariantAnimation,
+    pyqtSignal, pyqtSlot,
 )
+from PyQt6.QtWebChannel import QWebChannel
 from PyQt6.QtGui import (
     QAction, QActionGroup, QColor, QCursor, QDrag, QIcon, QKeySequence,
     QPainter, QShortcut,
@@ -453,6 +455,8 @@ from privacy import (
 from ai_search import (
     OllamaClient,
     build_site_safety_prompt,
+    SITE_CHECK_SYSTEM,
+    SITE_CHECK_NOTE,
     is_search_results,
     load_config as load_ai_config,
     query_from_url,
@@ -469,6 +473,7 @@ import content_credentials
 import setting_protection
 from onboarding import OnboardingDialog, is_first_run, mark_onboarding_done
 from remote_control import ControlServer, control_enabled
+import mcp_toggle
 from browser_instance import BrowserInstance
 from safebrowsing import SafeBrowsing
 from session import (
@@ -484,6 +489,7 @@ from spoofcheck import (
     safe_download_name,
 )
 from spoofcheck import inspect as spoof_inspect
+from site_signals import PAGE_SIGNALS_JS, page_signals, url_signals
 from about import (
     APP_VERSION,
     REPO_URL,
@@ -493,6 +499,7 @@ from about import (
     clear_engine_outdated,
     engine_nag_due,
     engine_versions,
+    in_docker_image,
     installed_engine_version,
     mark_engine_nagged,
     note_engine_outdated,
@@ -575,11 +582,10 @@ def secure_config_dir(path: Path = VAULT_DIR) -> None:
         pass  # a locked or exotic filesystem must not stop the browser
 
 
-def _searxng_base() -> str:
-    """Where Vodou's search lives. Defaults to the bundled Docker stack
-    (https://localhost/searxng); override with the VODOU_SEARXNG_URL
-    environment variable or ~/.vodou/config.json {"searxng_url": "..."} to
-    point at your own SearXNG. See docker/README.md."""
+def _configured_searxng() -> str:
+    """The user's own SearXNG, if they pointed Vodou at one: the
+    VODOU_SEARXNG_URL environment variable or ~/.vodou/config.json
+    {"searxng_url": "..."}. Empty when neither is set. See docker/README.md."""
     url = os.environ.get("VODOU_SEARXNG_URL", "").strip()
     if not url:
         try:
@@ -588,15 +594,38 @@ def _searxng_base() -> str:
             url = str(data.get("searxng_url", "")).strip()
         except (OSError, ValueError, TypeError):
             url = ""
-    return (url or "https://localhost/searxng").rstrip("/")
+    return url.rstrip("/")
 
 
-SEARXNG_BASE = _searxng_base()
-HOME_URL = SEARXNG_BASE
+# Cowl: Mist Technologies' public SearXNG instance. It works out of the box,
+# so a fresh install has a working start page and search without running
+# SearXNG locally. Engines see Cowl's server, never the user's IP.
+COWL_URL = "https://search.misttechnologies.net"
+COWL_HOST = QUrl(COWL_URL).host()
+LOCAL_SEARXNG_URL = "https://localhost/searxng"
+
+_USER_SEARXNG = _configured_searxng()
+# The SearXNG the local-AI web search and the summary button talk to: the
+# user's own instance if configured, else the bundled Docker stack. This stays
+# local so AI web search never depends on a public server.
+SEARXNG_BASE = _USER_SEARXNG or LOCAL_SEARXNG_URL
+# The default start page and address-bar search: the user's own SearXNG when
+# they configured one, otherwise Cowl.
+DEFAULT_SEARCH_BASE = _USER_SEARXNG or COWL_URL
+HOME_URL = DEFAULT_SEARCH_BASE + "/"
 # The host half of SEARXNG_BASE, e.g. "host.docker.internal" for the bundled
 # Docker deployment's default — see ai_search.is_search_results, which needs
 # this to recognize the actual results page rather than only localhost.
 SEARXNG_HOST = QUrl(SEARXNG_BASE).host()
+
+
+def _is_search_results(url: QUrl) -> bool:
+    """A results page on the local SearXNG or on Cowl: the summary button
+    reads the results from the page itself and summarizes them with the
+    local Ollama, so it works the same on either instance."""
+    return (is_search_results(url, SEARXNG_HOST)
+            or is_search_results(url, COWL_HOST))
+
 
 # On-disk half of the hybrid profile: capped HTTP cache + site storage.
 # Created by the engine at startup, shredded on every exit and at the next
@@ -606,17 +635,28 @@ PROFILE_DIR = Path.home() / ".vodou" / "profile"
 # Chrome's zoom ladder; the engine accepts factors from 0.25 to 5.0.
 ZOOM_LEVELS = (0.25, 0.33, 0.5, 0.67, 0.75, 0.8, 0.9, 1.0,
                1.1, 1.25, 1.5, 1.75, 2.0, 2.5, 3.0, 4.0, 5.0)
-SEARCH_URL = SEARXNG_BASE + "/search?q={}"
+SEARCH_URL = DEFAULT_SEARCH_BASE + "/search?q={}"
 
 # The address bar sends searches to SEARCH_URL, with {} where the query goes.
-# SearXNG (local) keeps queries on your machine; the rest are external
-# services. Offered in the Settings ▸ Search engine menu, plus a Custom option.
+# Cowl is Mist's private SearXNG instance; SearXNG (local) keeps queries on
+# your machine; the rest are external services. Offered in the Settings ▸
+# Search engine menu, plus a Custom option.
 SEARCH_ENGINES = {
+    "Cowl": COWL_URL + "/search?q={}",
     "SearXNG (local, private)": SEARXNG_BASE + "/search?q={}",
     "DuckDuckGo": "https://duckduckgo.com/?q={}",
     "Startpage": "https://www.startpage.com/sp/search?query={}",
     "Brave Search": "https://search.brave.com/search?q={}",
     "Google": "https://www.google.com/search?q={}",
+}
+
+# The two SearXNG choices double as start pages: picking Cowl or SearXNG
+# (local) in Settings ▸ Search engine also moves new tabs / Home to that
+# instance, so one click switches the whole browser between the public and
+# the private search. A custom start page the user set is never overridden.
+SEARXNG_HOMES = {
+    SEARCH_ENGINES["Cowl"]: COWL_URL + "/",
+    SEARCH_ENGINES["SearXNG (local, private)"]: SEARXNG_BASE + "/",
 }
 
 # Apply the user's saved Settings ▸ start-page / search-engine overrides — but
@@ -669,6 +709,9 @@ if _has_overrides:
     _saved_engine = str(_prefs.get("search_engine", "")).strip()
     if "{}" in _saved_engine:
         SEARCH_URL = _saved_engine
+    # No custom start page: the home follows the chosen SearXNG instance.
+    if not _saved_start and SEARCH_URL in SEARXNG_HOMES:
+        HOME_URL = SEARXNG_HOMES[SEARCH_URL]
     _saved_startup = _safe_start_page(
         _normalize_url(str(_prefs.get("startup_page", ""))))
     STARTUP_URL = _saved_startup or HOME_URL
@@ -847,11 +890,29 @@ def _decode_data_url(s: str) -> tuple[bytes | None, str]:
         return None, "image/jpeg"
 
 
-class WebPage(QWebEnginePage):
-    """Page that turns token-prefixed console messages into capture events.
+class _CaptureBridge(QObject):
+    """Receives credential captures from the ApplicationWorld script.
 
-    Capture messages are consumed here and NEVER forwarded to the default
-    handler, so submitted passwords cannot end up on stderr or in logs.
+    Registered on a QWebChannel bound to APP_WORLD only, so page scripts in
+    the main world can neither see nor call it, and nothing passes through
+    the console (where DevTools would display it).
+    """
+
+    def __init__(self, page: "WebPage"):
+        super().__init__(page)
+        self._page = page
+
+    @pyqtSlot(str, str, str)
+    def capture(self, username: str, password: str, source_url: str) -> None:
+        self._page._on_capture(username, password, source_url)
+
+
+class WebPage(QWebEnginePage):
+    """Page that turns ApplicationWorld capture calls into capture events.
+
+    Credentials arrive over a private QWebChannel (see _CaptureBridge), never
+    through the console, so submitted passwords can't show up in DevTools,
+    on stderr, or in logs.
     """
 
     captured = pyqtSignal(str, str, str)  # username, password, host
@@ -860,7 +921,11 @@ class WebPage(QWebEnginePage):
         super().__init__(browser.profile, view)
         self.browser = browser
         self._view = view
-        self._capture_prefix = browser.capture_prefix
+        self._capture_bridge = _CaptureBridge(self)
+        self._capture_channel = QWebChannel(self)
+        self._capture_channel.registerObject(
+            "vodouCapture", self._capture_bridge)
+        self.setWebChannel(self._capture_channel, APP_WORLD)
         # True while the deceptive-site interstitial occupies this page, so its
         # own load and links aren't themselves re-inspected.
         self._interstitial_active = False
@@ -957,34 +1022,33 @@ class WebPage(QWebEnginePage):
         except RuntimeError:
             pass
 
+    def _on_capture(self, username: str, password: str,
+                    source_url: str) -> None:
+        username = str(username)[:256]
+        password = str(password)[:256]
+        if not password:
+            return
+        # source_url is location.href read by the capture script at the
+        # moment of submission, in the document that was actually submitted.
+        # Prefer it over view.url() (read later, in _on_captured): a fast
+        # post-login redirect can commit a new URL on this view before the
+        # async channel call is delivered, which would otherwise attribute
+        # the password just submitted on site A to site B and make two
+        # completely different passwords look "reused" between unrelated
+        # sites. Falls back to the view's current URL only if the source
+        # couldn't be parsed (e.g. an opaque origin).
+        host = QUrl(source_url).host().removeprefix("www.")
+        if not host:
+            host = self.url().host().removeprefix("www.")
+        self.captured.emit(username, password, host)
+
     def javaScriptConsoleMessage(self, level, message, line, source_id):
-        if message.startswith(self._capture_prefix):
-            try:
-                data = json.loads(message[len(self._capture_prefix):])
-                username = str(data.get("u", ""))[:256]
-                password = str(data.get("p", ""))[:256]
-            except (ValueError, TypeError, AttributeError):
-                return
-            if password:
-                # source_id is the URL of the document that was actually
-                # executing when console.log ran — set by the renderer at
-                # the moment of the call, and carried in the same IPC message
-                # as the capture itself. Prefer it over view.url() (read
-                # later, in _on_captured): a fast post-login redirect can
-                # commit a new URL on this view before the async console
-                # message is delivered, which would otherwise attribute the
-                # password just submitted on site A to site B and make two
-                # completely different passwords look "reused" between
-                # unrelated sites. Falls back to the view's current URL only
-                # if the source couldn't be parsed (e.g. an opaque origin).
-                host = QUrl(source_id).host().removeprefix("www.")
-                if not host:
-                    host = self.url().host().removeprefix("www.")
-                self.captured.emit(username, password, host)
+        # Credentials never come through here any more (see _CaptureBridge).
         # Everything else is dropped instead of forwarded: the default
         # handler writes page console output (which routinely includes
         # user data) to stderr/logs. DevTools has its own console feed,
         # so nothing is lost for debugging.
+        return
 
     def _on_permission_requested(self, permission) -> None:
         """Decide on a page's request to use a device/capability.
@@ -1286,8 +1350,9 @@ class VersionLabel(QLabel):
         where one click installs both parts."""
         self._update_available = True
         self.setText(f"Vodou v{VERSION_DISPLAY} — update available ⬆ ")
-        self.setToolTip(f"Update available: {what}\n"
-                        f"Click to open About Vodou and update")
+        how = ("Click for how to update the Docker image" if in_docker_image()
+               else "Click to open About Vodou and update")
+        self.setToolTip(f"Update available: {what}\n{how}")
         self.browser._center_version()  # width changed; keep it centred
 
     def show_engine_update_available(self, engine_ver: str,
@@ -1781,7 +1846,9 @@ class BrowserWindow(QMainWindow):
         # natively: navigator.language(s) and Accept-Language live here; Intl
         # formatting via the --lang launch flag above. Keep the real default so
         # turning emulation off restores it exactly.
-        self._default_accept_language = self.profile.httpAcceptLanguage()
+        self._default_accept_language = (
+        self.profile.httpAcceptLanguage() or "en-US,en;q=0.9")
+        self.profile.setHttpAcceptLanguage(self._default_accept_language)
         (self._location_enabled, self._location_geo,
          self._location_profile) = location_profile.load()
         # Per-site geolocation/timezone overrides (host -> preset). Language
@@ -1837,17 +1904,25 @@ class BrowserWindow(QMainWindow):
         self._ai_chat: list[dict] = []           # ask-mode conversation
         self._ai_stream = ""                     # reply being streamed in
 
-        # Credential capture: random per-session token so pages can't forge
-        # capture messages; script runs in the isolated ApplicationWorld.
-        self.capture_prefix = f"__vodou_{secrets.token_urlsafe(16)}__:"
+        # Credential capture: the script runs in the isolated ApplicationWorld
+        # and reports over a QWebChannel bound to that world only (see
+        # WebPage/_CaptureBridge), so pages can't forge or read captures and
+        # nothing is ever written to the console.
+        channel_js = ""
+        _qwc = QFile(":/qtwebchannel/qwebchannel.js")
+        if _qwc.open(QIODevice.OpenModeFlag.ReadOnly):
+            channel_js = bytes(_qwc.readAll()).decode("utf-8")
+            _qwc.close()
+        else:
+            print("Vodou: qwebchannel.js not found; password capture is off.",
+                  file=sys.stderr)
         capture_script = QWebEngineScript()
         capture_script.setName("vodou-capture")
         capture_script.setInjectionPoint(
             QWebEngineScript.InjectionPoint.DocumentCreation)
         capture_script.setWorldId(APP_WORLD)
         capture_script.setRunsOnSubFrames(False)
-        capture_script.setSourceCode(
-            build_capture_script(self.capture_prefix))
+        capture_script.setSourceCode(build_capture_script(channel_js))
         self.profile.scripts().insert(capture_script)
 
         # Firefox-identity JS quirk for Google's sign-in pages (see
@@ -1938,6 +2013,7 @@ class BrowserWindow(QMainWindow):
 
         self.vault = Vault()
         self.bookmarks = Bookmarks()
+        self._bookmark_health_dialog = None
         self._vault_autolock_minutes = load_vault_autolock_minutes()
         self._vault_lock_timer = QTimer(self)
         self._vault_lock_timer.setSingleShot(True)
@@ -2409,6 +2485,17 @@ class BrowserWindow(QMainWindow):
         ai_menu.addAction(tr("Local AI options…"), self.show_ai_options)
         ai_menu.addAction(tr("Set up Local AI…"), self.show_ollama_setup)
         self._build_translate_language_menu(ai_menu.addMenu(tr("Translate into")))
+        ai_menu.addSeparator()
+        # Kill switch for the Vodou MCP server (Claude Desktop / Claude Code).
+        # Writes ~/.vodou/mcp_enabled.json, which the server re-reads on every
+        # tool call -- see mcp_toggle.py.
+        self.mcp_access_action = ai_menu.addAction(tr("Allow Claude (MCP) access"))
+        self.mcp_access_action.setCheckable(True)
+        self.mcp_access_action.setChecked(mcp_toggle.is_enabled())
+        self.mcp_access_action.setToolTip(tr(
+            "Let Claude use Vodou's search, bookmarks and tabs through the "
+            "Vodou MCP server. Turning this off blocks every tool instantly."))
+        self.mcp_access_action.toggled.connect(self._set_mcp_access)
 
         # --- Extend --------------------------------------------------------
         settings_menu.addSeparator()
@@ -2435,6 +2522,13 @@ class BrowserWindow(QMainWindow):
                             lambda: self.add_tab(QUrl(REPO_URL)))
         help_menu.addSeparator()
         help_menu.addAction(tr("About Vodou…"), self.show_about)
+
+        # --- Exit ---
+        # close() runs the same closeEvent cleanup as the window's X button
+        # (clipboard wipe, cookie flush, vault + detached windows closed), so
+        # quitting from here is never less clean than closing the window.
+        menu.addSeparator()
+        menu.addAction(tr("Exit"), self.close)
         menu_button.setMenu(menu)
         toolbar.addWidget(menu_button)
         self._apply_static_icons()
@@ -3217,11 +3311,11 @@ class BrowserWindow(QMainWindow):
 
     def set_start_page(self) -> None:
         """Let the user pick the page new tabs and Home open. Blank restores
-        the private SearXNG default. Takes effect on the next new tab / Home."""
+        the private search default (Cowl, or the user's own SearXNG). Takes effect on the next new tab / Home."""
         global HOME_URL
         text, ok = QInputDialog.getText(
             self, "Set start page",
-            "Start page URL (leave blank for the private SearXNG page):",
+            "Start page URL (leave blank for the private search page):",
             QLineEdit.EchoMode.Normal, HOME_URL)
         if not ok:
             return
@@ -3238,10 +3332,10 @@ class BrowserWindow(QMainWindow):
             self.statusBar().showMessage(
                 f"Start page set to {value} — opens on the next new tab.", 5000)
         else:
-            HOME_URL = SEARXNG_BASE
+            HOME_URL = SEARXNG_HOMES.get(SEARCH_URL, DEFAULT_SEARCH_BASE + "/")
             _save_pref("start_page", "")
             self.statusBar().showMessage(
-                "Start page reset to the private SearXNG page.", 5000)
+                "Start page reset to the private search page.", 5000)
 
     def set_startup_page(self) -> None:
         """Let the user pick the page a fresh launch opens, independently of the
@@ -3279,8 +3373,9 @@ class BrowserWindow(QMainWindow):
         """Populate the Settings ▸ Search engine submenu: one exclusive radio
         per built-in engine, plus a Custom option."""
         menu.setToolTip(tr(
-            "Where address-bar searches go. SearXNG (local) keeps queries on "
-            "your machine; the others are external services."))
+            "Where address-bar searches go. Cowl hides your IP address from "
+            "search engines; SearXNG (local) keeps queries on your machine; "
+            "the others are external services."))
         group = QActionGroup(self)
         group.setExclusive(True)
         self._engine_actions = {}
@@ -3308,12 +3403,23 @@ class BrowserWindow(QMainWindow):
         self._custom_engine_action.setChecked(not matched)
 
     def _set_search_engine(self, template: str) -> None:
-        global SEARCH_URL
+        global SEARCH_URL, HOME_URL, STARTUP_URL
         SEARCH_URL = template
         _save_pref("search_engine", template)
         self._sync_engine_check()
         name = next((n for n, t in SEARCH_ENGINES.items() if t == template),
                     template)
+        # Cowl / SearXNG (local) also become the start page, but only while the
+        # start page is still one of the SearXNG homes -- a custom start page
+        # the user chose stays put.
+        home = SEARXNG_HOMES.get(template)
+        if home and HOME_URL in SEARXNG_HOMES.values():
+            if STARTUP_URL == HOME_URL:   # startup page follows the start page
+                STARTUP_URL = home
+            HOME_URL = home
+            self.statusBar().showMessage(
+                f"Search engine and start page set to {name}.", 5000)
+            return
         self.statusBar().showMessage(f"Search engine set to {name}.", 5000)
 
     def _set_custom_engine(self) -> None:
@@ -4726,9 +4832,24 @@ class BrowserWindow(QMainWindow):
         menu.addAction("Import bookmarks (.html)…", self.import_bookmarks)
 
     def check_bookmarks(self) -> None:
+        # Non-modal: a scan runs on its own thread already, so there's no
+        # reason browsing has to stop while it runs. Kept to one instance --
+        # two concurrent scans would just contend over the same hosts.
+        existing = self._bookmark_health_dialog
+        if existing is not None:
+            existing.showNormal()  # un-minimizes if it was minimized
+            existing.raise_()
+            existing.activateWindow()
+            return
         from bookmark_health_ui import BookmarkHealthDialog
-        BookmarkHealthDialog(self.bookmarks, self,
-            open_url=lambda url: self._open_in_current_or_new(QUrl(url))).exec()
+        dialog = BookmarkHealthDialog(self.bookmarks, self,
+            open_url=lambda url: self._open_in_current_or_new(QUrl(url)))
+        self._bookmark_health_dialog = dialog
+        dialog.finished.connect(self._on_bookmark_health_closed)
+        dialog.show()
+
+    def _on_bookmark_health_closed(self, _result: int) -> None:
+        self._bookmark_health_dialog = None
         view = self.current_view()
         if view is not None:
             self._update_star(view.url())
@@ -4892,6 +5013,21 @@ class BrowserWindow(QMainWindow):
         self.version_label.show_up_to_date(restart_needed=updated)
 
     def _on_update_check(self, vodou_ver, engine_ver) -> None:
+        if in_docker_image():
+            # In Docker, Vodou and its engine both ship inside the image, so
+            # either update means a newer image. Skip the daily engine popup
+            # (its "Update now" can't install anything here); the tag opens
+            # About, which shows the docker pull command.
+            if vodou_ver or engine_ver:
+                what = (f"Vodou v{vodou_ver}" if vodou_ver
+                        else f"browser engine {engine_ver}")
+                self.version_label.show_update_available(what)
+                self.statusBar().showMessage(
+                    f"Update available: {what} — open ☰ → About Vodou "
+                    "for the commands that update this Docker image.", 20000)
+            else:
+                self.version_label.show_up_to_date()
+            return
         if engine_ver:
             # The engine is the security-critical part — nudge it harder.
             days = note_engine_outdated(engine_ver)
@@ -5312,7 +5448,7 @@ class BrowserWindow(QMainWindow):
     def open_ai_panel(self) -> None:
         """The ✨ button: summarize if this is a results page, else ask."""
         view = self.current_view()
-        if view is not None and is_search_results(view.url(), SEARXNG_HOST):
+        if view is not None and _is_search_results(view.url()):
             self.summarize_search()
         else:
             self.ask_ai()
@@ -5343,7 +5479,7 @@ class BrowserWindow(QMainWindow):
         if view is None:
             return
         url = view.url()
-        if not is_search_results(url, SEARXNG_HOST):
+        if not _is_search_results(url):
             self.statusBar().showMessage(
                 "Run a search first, then use the ✨ button to summarize the "
                 "results.", 6000)
@@ -5415,6 +5551,7 @@ class BrowserWindow(QMainWindow):
             downloads_dialog = getattr(self, "_downloads", None)
             facts["downloads"] = (downloads_dialog.for_host(host)
                                   if downloads_dialog is not None else [])
+            facts["url_signals"] = url_signals(url.toString(), host)
         return facts
 
     def check_site_safety(self) -> None:
@@ -5439,7 +5576,31 @@ class BrowserWindow(QMainWindow):
         self._ai_stream = ""
         self._set_ai_mode("ask")
         self._set_ai_status("Running local safety checks on this page…")
-        prompt = build_site_safety_prompt(self._site_safety_facts(view))
+        self._ai_send.setEnabled(False)
+        # Snapshot the page in Vodou's isolated script world (the page's own
+        # scripts can't see or alter it), then finish in _site_check_ready.
+        # Only fixed-vocabulary findings from it reach the model.
+        url = view.url()
+        view.page().runJavaScript(
+            PAGE_SIGNALS_JS, APP_WORLD,
+            lambda snap, v=view, u=url: self._site_check_ready(v, u, snap))
+
+    def _site_check_ready(self, view: WebView, url: QUrl, snap) -> None:
+        """Second half of check_site_safety, once the page snapshot is in."""
+        try:
+            changed = view.url() != url
+        except RuntimeError:            # tab closed while the snapshot ran
+            changed = True
+        if self._ai_panel is None or changed:
+            self._ai_send.setEnabled(True)
+            self._set_ai_status("The page changed. Press Check this site "
+                                "again.")
+            return
+        facts = self._site_safety_facts(view)
+        facts["page_checked"] = isinstance(snap, dict)
+        facts["page_signals"] = page_signals(snap, url.host())
+        prompt = build_site_safety_prompt(facts)
+        self._ai_chat.append({"role": "system", "content": SITE_CHECK_SYSTEM})
         self._ai_chat.append({"role": "user", "content": prompt})
         self._render_ai_chat()
         self._set_ai_status(
@@ -5556,11 +5717,22 @@ class BrowserWindow(QMainWindow):
         if self._ai_panel is None:
             return
         blocks = []
+        # A "Check this site" conversation gets Vodou's own caveat under the
+        # first answer, so it's there even if the model leaves it out.
+        note_pending = any(m["role"] == "system"
+                           and m["content"] == SITE_CHECK_SYSTEM
+                           for m in self._ai_chat)
         for msg in self._ai_chat:
+            if msg["role"] == "system":
+                continue                 # task instructions, not transcript
             if msg["role"] == "user":
                 blocks.append(f"**You:** {msg['content']}")
             else:
-                blocks.append(msg["content"])
+                text = msg["content"]
+                if note_pending:
+                    text += f"\n\n{SITE_CHECK_NOTE}"
+                    note_pending = False
+                blocks.append(text)
         if self._ai_stream:
             blocks.append(self._ai_stream)
         self._ai_text.setMarkdown("\n\n---\n\n".join(blocks))
@@ -5629,6 +5801,8 @@ class BrowserWindow(QMainWindow):
             # Drop the unanswered question so a retry doesn't double it up.
             if self._ai_chat and self._ai_chat[-1]["role"] == "user":
                 self._ai_chat.pop()
+            if all(m["role"] == "system" for m in self._ai_chat):
+                self._ai_chat = []
             self._ai_stream = ""
             self._render_ai_chat()
             self._set_ai_status(f"Couldn't answer. {message}")
@@ -5638,6 +5812,21 @@ class BrowserWindow(QMainWindow):
         self._ai_stop.setEnabled(False)
         self._ai_regen.setEnabled(True)
         self._ai_send.setEnabled(True)
+
+    def _set_mcp_access(self, on: bool) -> None:
+        try:
+            mcp_toggle.set_enabled(on)
+        except OSError as exc:
+            # Couldn't save: put the checkmark back so the menu never claims a
+            # state the MCP server isn't actually seeing.
+            self.mcp_access_action.blockSignals(True)
+            self.mcp_access_action.setChecked(not on)
+            self.mcp_access_action.blockSignals(False)
+            self.statusBar().showMessage(
+                f"Couldn't save the Claude (MCP) setting: {exc}", 6000)
+            return
+        self.statusBar().showMessage(
+            f"Claude (MCP) access {'on' if on else 'off'}.", 4000)
 
     def _set_ai_search(self, on: bool) -> None:
         self.ai_cfg["enabled"] = bool(on)

@@ -28,13 +28,40 @@ running inside the container. Works the same on Windows, macOS, and Linux.
 
 ## Tags
 - `latest` — most recent build (includes the built-in web viewer)
-- `1.54.13` — pinned version
+- `1.54.18` — pinned version
 
 Tags match Vodou's own version. A rebuild of the same Vodou version (a newer base
 image or security-patched system packages) gets a revision suffix instead:
 `1.54.10-r1`, `1.54.10-r2`, and so on. Same browser, updated image.
 
 ## Changelog
+- **1.54.18** — Security: passwords captured for the vault no longer pass
+  through the page's JavaScript console, so they can't appear in DevTools.
+  Capture now uses a private QWebChannel that exists only in Vodou's
+  isolated script world, out of reach of the site's own scripts. Replika's
+  chat-panel flicker fix now also applies on its new my.replika.com domain.
+- **1.54.17** — Fixes **Too Many Requests** on SearXNG search sites, including
+  search.misttechnologies.net: Vodou now sends a standard Accept-Language
+  header (`en-US,en;q=0.9`) like other browsers, so SearXNG's bot detection
+  no longer mistakes it for a script. Location & region emulation still
+  overrides it when turned on. The image now includes an emoji font, so
+  emoji (including the 🛡 tracker shield in the status bar) render
+  instead of empty boxes.
+- **1.54.16** — Choosing **Cowl** or **SearXNG (local)** in ☰ → Settings →
+  Search engine now switches the start page too, and the local option works
+  from inside the container (bridged to the SearXNG stack on your computer).
+  Adds **Exit** to the bottom of the ☰ menu. Inside Docker, the update notice
+  and About box now say how to update: `docker pull msteier/vodou:latest`,
+  then recreate the container (your profile volume keeps your data).
+- **1.54.15** — Cowl (search.misttechnologies.net), Mist Technologies' private
+  SearXNG search, is now the default start page and search engine. Adds a
+  Settings toggle for Claude (MCP) access, and the updater now pairs
+  PyQt6-WebEngine 6.140 with PyQt6 6.12 automatically.
+- **1.54.14** — Full UI localization: the Check Bookmarks, Downloads,
+  certificate viewer, first-run onboarding wizard, Chrome/Edge import, and
+  Plugins dialogs are now translated into all 14 supported languages,
+  joining the ☰ menu, password vault, and About/update dialog from earlier
+  releases. Every dialog in the browser is now localized.
 - **1.54.13** — Indian languages: Hindi for the interface (the ☰ menu,
   password vault, and About/update dialog), Hindi and Tamil spell check with
   offline dictionaries, and page translation into Hindi, Bengali, Tamil,

@@ -81,7 +81,7 @@
   "Vodou's language will change to {name}.": "Die Sprache von Vodou wird auf {name} geändert.",
   "Vodou's own menus and dialogs. Translations are machine-translated and not yet reviewed by a native speaker of each language.": "Vodous eigene Menüs und Dialoge. Die Übersetzungen sind maschinell erstellt und wurden noch nicht von einem Muttersprachler jeder Sprache überprüft.",
   "Warn before opening sites on public phishing/malware lists. Checked entirely on your device — nothing about your browsing is ever sent out.": "Warnt vor dem Öffnen von Websites auf öffentlichen Phishing-/Malware-Listen. Vollständig auf deinem Gerät geprüft — nichts über dein Surfverhalten wird je gesendet.",
-  "Where address-bar searches go. SearXNG (local) keeps queries on your machine; the others are external services.": "Wohin Suchen aus der Adressleiste gehen. SearXNG (lokal) behält Anfragen auf deinem Rechner; die anderen sind externe Dienste.",
+  "Where address-bar searches go. Cowl hides your IP address from search engines; SearXNG (local) keeps queries on your machine; the others are external services.": "Wohin Suchen aus der Adressleiste gehen. Cowl verbirgt deine IP-Adresse vor Suchmaschinen; SearXNG (lokal) behält Anfragen auf deinem Rechner; die anderen sind externe Dienste.",
   "Your home page, startup page and search engine are signed and restored if anything changes them on disk. Review what was blocked.": "Deine Startseite, Startvorgangsseite und Suchmaschine sind signiert und werden wiederhergestellt, falls etwas sie auf der Festplatte ändert. Sieh dir an, was blockiert wurde.",
   "Zoom": "Zoom",
   "Zoom in": "Vergrößern",
@@ -433,8 +433,8 @@
   "Next": "Weiter",
   "Pick a theme": "Design wählen",
   "Skip": "Überspringen",
-  "This is what Vodou's address bar searches with. SearXNG (selected) runs locally and never shares your query with a third party.": "Das verwendet Vodous Adressleiste für die Suche. SearXNG (ausgewählt) läuft lokal und gibt Ihre Anfrage nie an Dritte weiter.",
-  "Vodou is a privacy-first browser: an encrypted password vault, private search through your own local SearXNG instance, on-device AI summaries that never leave your machine, and no telemetry. The next few screens set up the basics — every one of them can be changed later from the ☰ menu.": "Vodou ist ein auf Privatsphäre ausgerichteter Browser: ein verschlüsselter Passworttresor, private Suche über Ihre eigene lokale SearXNG-Instanz, KI-Zusammenfassungen auf dem Gerät, die Ihren Rechner nie verlassen, und keine Telemetrie. Die nächsten Bildschirme richten die Grundlagen ein — jede davon kann später über das ☰-Menü geändert werden.",
+  "This is what Vodou's address bar searches with. Cowl (selected) is a private SearXNG search that never shows search engines your IP address. SearXNG (local) keeps your queries entirely on your machine.": "Das verwendet Vodous Adressleiste für die Suche. Cowl (ausgewählt) ist eine private SearXNG-Suche, die Suchmaschinen nie Ihre IP-Adresse zeigt. SearXNG (lokal) behält Ihre Anfragen vollständig auf Ihrem Rechner.",
+  "Vodou is a privacy-first browser: an encrypted password vault, private search through Cowl or your own SearXNG instance, on-device AI summaries that never leave your machine, and no telemetry. The next few screens set up the basics — every one of them can be changed later from the ☰ menu.": "Vodou ist ein auf Privatsphäre ausgerichteter Browser: ein verschlüsselter Passworttresor, private Suche über Cowl oder Ihre eigene SearXNG-Instanz, KI-Zusammenfassungen auf dem Gerät, die Ihren Rechner nie verlassen, und keine Telemetrie. Die nächsten Bildschirme richten die Grundlagen ein — jede davon kann später über das ☰-Menü geändert werden.",
   "Welcome to Vodou": "Willkommen bei Vodou",
   "You're all set": "Alles eingerichtet",
   "Bookmark import failed": "Lesezeichen-Import fehlgeschlagen",
@@ -459,5 +459,10 @@
   "Plugins": "Plugins",
   "Plugins come from Vodou's reviewed catalog — a trusted source. Each runs only on the sites listed and inside an isolated sandbox. Toggle the checkbox to enable a plugin; changes take effect on pages you load next (reload open tabs to apply now).": "Plugins stammen aus Vodous überprüftem Katalog — einer vertrauenswürdigen Quelle. Jedes läuft nur auf den aufgeführten Websites und in einer isolierten Sandbox. Aktivieren Sie das Kontrollkästchen, um ein Plugin einzuschalten; Änderungen wirken sich auf als Nächstes geladene Seiten aus (offene Tabs neu laden, um sie jetzt anzuwenden).",
   "SHA-256 fingerprint of this plugin's code (tamper-evident identity).": "SHA-256-Fingerabdruck des Codes dieses Plugins (manipulationssichere Identität).",
-  "Sites": "Websites"
+  "Sites": "Websites",
+  "Allow Claude (MCP) access": "Claude-Zugriff (MCP) erlauben",
+  "Let Claude use Vodou's search, bookmarks and tabs through the Vodou MCP server. Turning this off blocks every tool instantly.": "Erlaubt Claude, Vodous Suche, Lesezeichen und Tabs über den Vodou-MCP-Server zu nutzen. Beim Ausschalten werden alle Werkzeuge sofort blockiert.",
+  "Exit": "Beenden",
+  "Running in Docker: updates come as a new image. Click Copy, then paste these commands into a terminal on your computer (PowerShell on Windows) and run them. This page disconnects when the old container is removed; that's expected. If pasting doesn't work, open the noVNC panel on the left edge of this page: the commands are in its clipboard box.": "Läuft in Docker: Updates kommen als neues Image. Klicke auf „Kopieren“, füge diese Befehle in ein Terminal auf deinem Computer ein (unter Windows PowerShell) und führe sie aus. Diese Seite trennt die Verbindung, sobald der alte Container entfernt wird; das ist normal. Falls das Einfügen nicht klappt, öffne das noVNC-Menü am linken Rand dieser Seite: Die Befehle stehen dort im Zwischenablage-Feld.",
+  "Started Vodou with your own docker run options? Use that command for the last line instead, keeping the same -v volume so your bookmarks and vault carry over.": "Vodou mit eigenen docker-run-Optionen gestartet? Verwende für die letzte Zeile stattdessen diesen Befehl mit demselben -v-Volume, damit deine Lesezeichen und der Tresor erhalten bleiben."
 }

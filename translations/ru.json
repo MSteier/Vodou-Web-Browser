@@ -81,7 +81,7 @@
   "Vodou's language will change to {name}.": "Язык Vodou изменится на {name}.",
   "Vodou's own menus and dialogs. Translations are machine-translated and not yet reviewed by a native speaker of each language.": "Собственные меню и диалоги Vodou. Переводы выполнены машинным способом и пока не проверены носителем каждого языка.",
   "Warn before opening sites on public phishing/malware lists. Checked entirely on your device — nothing about your browsing is ever sent out.": "Предупреждает перед открытием сайтов из публичных списков фишинга/вредоносного ПО. Проверка выполняется полностью на вашем устройстве — никакие сведения о вашем просмотре никуда не отправляются.",
-  "Where address-bar searches go. SearXNG (local) keeps queries on your machine; the others are external services.": "Куда направляются запросы из адресной строки. SearXNG (локально) хранит запросы на вашем компьютере; остальные варианты — внешние сервисы.",
+  "Where address-bar searches go. Cowl hides your IP address from search engines; SearXNG (local) keeps queries on your machine; the others are external services.": "Куда направляются запросы из адресной строки. Cowl скрывает ваш IP-адрес от поисковых систем; SearXNG (локально) хранит запросы на вашем компьютере; остальные варианты — внешние сервисы.",
   "Your home page, startup page and search engine are signed and restored if anything changes them on disk. Review what was blocked.": "Ваша домашняя страница, страница запуска и поисковая система подписаны и восстанавливаются при любом изменении на диске. Просмотрите, что было блокировано.",
   "Zoom": "Масштаб",
   "Zoom in": "Увеличить",
@@ -433,8 +433,8 @@
   "Next": "Далее",
   "Pick a theme": "Выберите тему",
   "Skip": "Пропустить",
-  "This is what Vodou's address bar searches with. SearXNG (selected) runs locally and never shares your query with a third party.": "Именно это адресная строка Vodou использует для поиска. SearXNG (выбрано) работает локально и никогда не передаёт ваш запрос третьим лицам.",
-  "Vodou is a privacy-first browser: an encrypted password vault, private search through your own local SearXNG instance, on-device AI summaries that never leave your machine, and no telemetry. The next few screens set up the basics — every one of them can be changed later from the ☰ menu.": "Vodou — браузер, ориентированный на приватность: зашифрованное хранилище паролей, приватный поиск через собственный локальный экземпляр SearXNG, сводки ИИ на устройстве, которые никогда не покидают вашу машину, и отсутствие телеметрии. Следующие несколько экранов настраивают основы — каждую из них можно изменить позже через меню ☰.",
+  "This is what Vodou's address bar searches with. Cowl (selected) is a private SearXNG search that never shows search engines your IP address. SearXNG (local) keeps your queries entirely on your machine.": "Именно это адресная строка Vodou использует для поиска. Cowl (выбрано) — приватный поиск на базе SearXNG, который никогда не показывает поисковым системам ваш IP-адрес. SearXNG (локально) хранит ваши запросы полностью на вашем компьютере.",
+  "Vodou is a privacy-first browser: an encrypted password vault, private search through Cowl or your own SearXNG instance, on-device AI summaries that never leave your machine, and no telemetry. The next few screens set up the basics — every one of them can be changed later from the ☰ menu.": "Vodou — браузер, ориентированный на приватность: зашифрованное хранилище паролей, приватный поиск через Cowl или собственный экземпляр SearXNG, сводки ИИ на устройстве, которые никогда не покидают вашу машину, и отсутствие телеметрии. Следующие несколько экранов настраивают основы — каждую из них можно изменить позже через меню ☰.",
   "Welcome to Vodou": "Добро пожаловать в Vodou",
   "You're all set": "Всё готово",
   "Bookmark import failed": "Не удалось импортировать закладки",
@@ -459,5 +459,10 @@
   "Plugins": "Плагины",
   "Plugins come from Vodou's reviewed catalog — a trusted source. Each runs only on the sites listed and inside an isolated sandbox. Toggle the checkbox to enable a plugin; changes take effect on pages you load next (reload open tabs to apply now).": "Плагины поступают из проверенного каталога Vodou — надёжного источника. Каждый работает только на указанных сайтах и в изолированной песочнице. Установите флажок, чтобы включить плагин; изменения вступят в силу на следующих загружаемых страницах (перезагрузите открытые вкладки, чтобы применить сейчас).",
   "SHA-256 fingerprint of this plugin's code (tamper-evident identity).": "Отпечаток SHA-256 кода этого плагина (защищённая от подделки идентичность).",
-  "Sites": "Сайты"
+  "Sites": "Сайты",
+  "Allow Claude (MCP) access": "Разрешить доступ Claude (MCP)",
+  "Let Claude use Vodou's search, bookmarks and tabs through the Vodou MCP server. Turning this off blocks every tool instantly.": "Позволяет Claude использовать поиск, закладки и вкладки Vodou через MCP-сервер Vodou. Отключение мгновенно блокирует все инструменты.",
+  "Exit": "Выход",
+  "Running in Docker: updates come as a new image. Click Copy, then paste these commands into a terminal on your computer (PowerShell on Windows) and run them. This page disconnects when the old container is removed; that's expected. If pasting doesn't work, open the noVNC panel on the left edge of this page: the commands are in its clipboard box.": "Работает в Docker: обновления приходят в виде нового образа. Нажмите «Копировать», затем вставьте эти команды в терминал на своём компьютере (в Windows — PowerShell) и выполните их. Эта страница отключится, когда старый контейнер будет удалён, — так и должно быть. Если вставка не работает, откройте панель noVNC у левого края этой страницы: команды находятся в её поле буфера обмена.",
+  "Started Vodou with your own docker run options? Use that command for the last line instead, keeping the same -v volume so your bookmarks and vault carry over.": "Запускали Vodou со своими параметрами docker run? Используйте эту команду вместо последней строки, с тем же томом -v, чтобы сохранить закладки и хранилище."
 }
