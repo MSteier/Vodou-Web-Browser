@@ -201,8 +201,27 @@ PROBE_JS = r"""
 _CAPTURE_JS = r"""
 (function() {
     %(helpers)s
-    var TOKEN = %(token)s;
     var last = "";
+
+    // Captured credentials go to Vodou over a private QWebChannel that
+    // exists only in this isolated ApplicationWorld. Nothing is written to
+    // the console, so a submitted password never shows up in DevTools.
+    // Captures made before the channel finishes connecting are queued.
+    var bridge = null, pending = [];
+    function send(user, pass, url) {
+        if (bridge) { bridge.capture(user, pass, url); return; }
+        pending.push([user, pass, url]);
+    }
+    if (typeof qt !== "undefined" && qt.webChannelTransport &&
+            typeof QWebChannel !== "undefined") {
+        new QWebChannel(qt.webChannelTransport, function(channel) {
+            bridge = channel.objects.vodouCapture || null;
+            if (!bridge) { pending = []; return; }
+            for (var i = 0; i < pending.length; i++)
+                bridge.capture(pending[i][0], pending[i][1], pending[i][2]);
+            pending = [];
+        });
+    }
 
     function grab() {
         var inputs = _visibleInputs();
@@ -222,7 +241,10 @@ _CAPTURE_JS = r"""
         var payload = JSON.stringify({u: user, p: pw.value});
         if (payload === last) return;
         last = payload;
-        console.log(TOKEN + payload);
+        // location.href is read now, in the document that was submitted, so
+        // a fast post-login redirect can't attribute the password to the
+        // next site.
+        send(user, pw.value, location.href);
     }
 
     document.addEventListener('submit', grab, true);
@@ -239,5 +261,10 @@ _CAPTURE_JS = r"""
 """
 
 
-def build_capture_script(token: str) -> str:
-    return _CAPTURE_JS % {"helpers": _HELPERS, "token": json.dumps(token)}
+def build_capture_script(channel_js: str) -> str:
+    """Capture script for the ApplicationWorld.
+
+    channel_js is Qt's qwebchannel.js; it is prepended as-is (not run through
+    %-formatting) so the QWebChannel client exists in the same world.
+    """
+    return channel_js + "\n" + (_CAPTURE_JS % {"helpers": _HELPERS})
