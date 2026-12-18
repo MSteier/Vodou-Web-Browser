@@ -39,7 +39,9 @@ image or security-patched system packages) gets a revision suffix instead:
   search.misttechnologies.net: Vodou now sends a standard Accept-Language
   header (`en-US,en;q=0.9`) like other browsers, so SearXNG's bot detection
   no longer mistakes it for a script. Location & region emulation still
-  overrides it when turned on.
+  overrides it when turned on. The image now includes an emoji font, so
+  emoji (including the 🛡 tracker shield in the status bar) render
+  instead of empty boxes.
 - **1.54.16** — Choosing **Cowl** or **SearXNG (local)** in ☰ → Settings →
   Search engine now switches the start page too, and the local option works
   from inside the container (bridged to the SearXNG stack on your computer).
