@@ -1823,7 +1823,9 @@ class BrowserWindow(QMainWindow):
         # natively: navigator.language(s) and Accept-Language live here; Intl
         # formatting via the --lang launch flag above. Keep the real default so
         # turning emulation off restores it exactly.
-        self._default_accept_language = self.profile.httpAcceptLanguage()
+        self._default_accept_language = (
+        self.profile.httpAcceptLanguage() or "en-US,en;q=0.9")
+        self.profile.setHttpAcceptLanguage(self._default_accept_language)
         (self._location_enabled, self._location_geo,
          self._location_profile) = location_profile.load()
         # Per-site geolocation/timezone overrides (host -> preset). Language
