@@ -438,6 +438,7 @@ from cookies import CookieKeeper
 from cookies_ui import CookieSitesDialog
 from favicons import FaviconStore
 from icons import icon_set, make_icon
+import titlebar
 from bookmarks_ui import BookmarksManagerDialog
 from downloads_ui import DownloadsDialog
 from plugins import PluginManager, REPLIKA_DEFLICKER, wrap_plugin_source
@@ -506,7 +507,7 @@ from about import (
 )
 from theme import (
     THEMES, apply_theme, build_palette, draw_muted_brand_mark, load_prefs,
-    save_prefs,
+    make_app_icon, save_prefs,
 )
 import spellcheck
 import i18n
@@ -1813,6 +1814,10 @@ class BrowserWindow(QMainWindow):
         super().__init__()
         self.setWindowTitle(tr("Vodou Browser — private"))
         self.resize(1280, 830)
+        # Windows: Vodou paints its own (Mist-gradient) title bar; the window
+        # keeps its native resize/snap/shadow behaviour. See titlebar.py.
+        self.title_bar: titlebar.TitleBar | None = None  # set in _build_ui
+        titlebar.make_frameless(self)
         self.setAcceptDrops(True)   # open links dragged in from other apps
 
         # Route traffic through the configured proxy (if any) before any page
@@ -2237,6 +2242,11 @@ class BrowserWindow(QMainWindow):
         vbox = QVBoxLayout(container)
         vbox.setContentsMargins(0, 0, 0, 0)
         vbox.setSpacing(0)
+        if titlebar.ENABLED:
+            self.title_bar = titlebar.TitleBar(
+                self, lambda: self._icons, make_app_icon(),
+                lambda: make_icon("win-close", "#ffffff"))
+            vbox.addWidget(self.title_bar)  # gradient caption (Windows)
         vbox.addWidget(tab_strip)          # tabs + "+"          (top)
         vbox.addWidget(toolbar)            # address / navigation
         vbox.addWidget(self.bookmark_bar)  # bookmarks bar
@@ -3159,6 +3169,12 @@ class BrowserWindow(QMainWindow):
         request.accept()
         self.statusBar().showMessage(
             "A site entered full-screen mode — press Esc to leave.", 4000)
+
+    def changeEvent(self, event) -> None:
+        if (event.type() == QEvent.Type.WindowStateChange
+                and self.title_bar is not None):
+            self.title_bar.window_state_changed()
+        super().changeEvent(event)
 
     def closeEvent(self, event) -> None:
         clear_copied_secrets()  # no passwords left on the clipboard
@@ -4760,10 +4776,15 @@ class BrowserWindow(QMainWindow):
         self._ai_icon = make_icon("sparkle", p.accent)
         # Generic mark for a bookmark with no captured favicon yet.
         self._bookmark_fallback = make_icon("globe", p.muted)
+        # Drawn 15% larger (Qt fixes the address-bar icon box at 16px, so
+        # the glyph fills more of it) and nudged up 1.5 grid units: the pill
+        # bar's padding makes Qt seat its leading icon a touch low. These two
+        # together keep the shackle top just inside the box (no clipping).
+        lift, zoom = -1.5, 1.15
         self._lock_icons = {
-            "secure": make_icon("lock", p.ok),
-            "insecure": make_icon("lock-open", p.danger),
-            "neutral": make_icon("info", p.muted),
+            "secure": make_icon("lock", p.ok, dy=lift, zoom=zoom),
+            "insecure": make_icon("lock-open", p.danger, dy=lift, zoom=zoom),
+            "neutral": make_icon("info", p.muted, dy=lift, zoom=zoom),
         }
 
     def _apply_static_icons(self) -> None:
@@ -4778,6 +4799,8 @@ class BrowserWindow(QMainWindow):
         self.ai_action.setIcon(self._ai_icon)  # accent-coloured, set directly
         self._refresh_vault_indicator()  # vault locked/unlocked state icon
         self.bookmark_bar.refresh()  # recolour the globe fallback
+        if self.title_bar is not None:
+            self.title_bar.refresh_icons()
         view = self.current_view()
         if view is not None:
             self._update_star(view.url())

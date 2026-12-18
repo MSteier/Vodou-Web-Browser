@@ -320,8 +320,59 @@ _GLYPHS = {
 }
 
 
-def make_icon(name: str, color: str) -> QIcon:
-    """Render the named glyph in the given color (#rrggbb) as a QIcon."""
+# Caption-button glyphs (title bar): thin strokes, ~10px at 16px icon size,
+# matching Windows' own minimize / maximize / restore / close marks.
+_WIN_STROKE = 1.3
+
+
+def _win_min(p: QPainter, c: QColor) -> None:
+    p.setPen(_pen(c, _WIN_STROKE))
+    p.drawLine(QPointF(7, 12), QPointF(17, 12))
+
+
+def _win_max(p: QPainter, c: QColor) -> None:
+    p.setPen(_pen(c, _WIN_STROKE))
+    p.setBrush(Qt.BrushStyle.NoBrush)
+    p.drawRoundedRect(QRectF(7, 7, 10, 10), 2, 2)
+
+
+def _win_restore(p: QPainter, c: QColor) -> None:
+    p.setPen(_pen(c, _WIN_STROKE))
+    p.setBrush(Qt.BrushStyle.NoBrush)
+    p.drawRoundedRect(QRectF(6.5, 9.5, 8, 8), 1.8, 1.8)       # front window
+    back = QPainterPath(QPointF(9.5, 9.5))                      # back window
+    back.lineTo(9.5, 8.3)
+    back.quadTo(9.5, 6.5, 11.3, 6.5)
+    back.lineTo(15.7, 6.5)
+    back.quadTo(17.5, 6.5, 17.5, 8.3)
+    back.lineTo(17.5, 12.7)
+    back.quadTo(17.5, 14.5, 15.7, 14.5)
+    back.lineTo(14.5, 14.5)
+    p.drawPath(back)
+
+
+def _win_close(p: QPainter, c: QColor) -> None:
+    p.setPen(_pen(c, _WIN_STROKE))
+    p.drawLine(QPointF(7, 7), QPointF(17, 17))
+    p.drawLine(QPointF(17, 7), QPointF(7, 17))
+
+
+_GLYPHS.update({
+    "win-min": _win_min,
+    "win-max": _win_max,
+    "win-restore": _win_restore,
+    "win-close": _win_close,
+})
+
+
+def make_icon(name: str, color: str, dy: float = 0.0,
+              zoom: float = 1.0) -> QIcon:
+    """Render the named glyph in the given color (#rrggbb) as a QIcon.
+    `dy` shifts the glyph vertically in grid units (negative = up), for
+    optical centering where Qt places the icon slightly off (e.g. inside
+    the pill-shaped address bar). `zoom` enlarges the glyph about the grid
+    center — for spots like the address bar, where Qt fixes the icon box
+    size and the only way to a bigger icon is to fill more of the box."""
     draw = _GLYPHS[name]
     c = QColor(color)
     px = GRID * SCALE
@@ -330,6 +381,9 @@ def make_icon(name: str, color: str) -> QIcon:
     p = QPainter(pm)
     p.setRenderHint(QPainter.RenderHint.Antialiasing)
     p.scale(SCALE, SCALE)
+    p.translate(GRID / 2, GRID / 2 + dy)
+    p.scale(zoom, zoom)
+    p.translate(-GRID / 2, -GRID / 2)
     draw(p, c)
     p.end()
     return QIcon(pm)
