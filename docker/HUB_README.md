@@ -28,13 +28,18 @@ running inside the container. Works the same on Windows, macOS, and Linux.
 
 ## Tags
 - `latest` — most recent build (includes the built-in web viewer)
-- `1.54.17` — pinned version
+- `1.54.18` — pinned version
 
 Tags match Vodou's own version. A rebuild of the same Vodou version (a newer base
 image or security-patched system packages) gets a revision suffix instead:
 `1.54.10-r1`, `1.54.10-r2`, and so on. Same browser, updated image.
 
 ## Changelog
+- **1.54.18** — Security: passwords captured for the vault no longer pass
+  through the page's JavaScript console, so they can't appear in DevTools.
+  Capture now uses a private QWebChannel that exists only in Vodou's
+  isolated script world, out of reach of the site's own scripts. Replika's
+  chat-panel flicker fix now also applies on its new my.replika.com domain.
 - **1.54.17** — Fixes **Too Many Requests** on SearXNG search sites, including
   search.misttechnologies.net: Vodou now sends a standard Accept-Language
   header (`en-US,en;q=0.9`) like other browsers, so SearXNG's bot detection

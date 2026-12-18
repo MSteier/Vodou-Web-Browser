@@ -49,7 +49,7 @@ from PyQt6.QtWidgets import (
 from i18n import tr
 from theme import make_app_icon
 
-APP_VERSION = "1.54.17"
+APP_VERSION = "1.54.18"
 REPO_URL = "https://github.com/MSteier/Vodou-Web-Browser"
 
 # The Docker image updates by pulling a newer image -- never by git or pip from
