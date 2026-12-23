@@ -50,7 +50,7 @@ import app_update
 from i18n import tr
 from theme import make_app_icon
 
-APP_VERSION = "1.54.18"
+APP_VERSION = "1.54.19"
 REPO_URL = "https://github.com/MSteier/Vodou-Web-Browser"
 
 # The Docker image updates by pulling a newer image -- never by git or pip from
