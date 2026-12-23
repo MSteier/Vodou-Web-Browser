@@ -334,6 +334,9 @@ QPushButton:hover {{ background: {p.elevated}; border-color: {p.accent_dim}; }}
 QPushButton:pressed {{ background: {p.accent_dim}; }}
 QPushButton:default {{ background: {p.accent}; border-color: {p.accent}; color: {p.on_accent}; }}
 QPushButton:default:hover {{ background: {p.accent_hover}; }}
+/* Greyed out must look greyed out. Last, so it beats :default and :hover. */
+QPushButton:disabled, QPushButton:default:disabled {{
+    background: transparent; color: {p.muted}; border: 1px dashed {p.border}; }}
 
 QTableWidget, QTreeWidget {{
     background: {p.surface};

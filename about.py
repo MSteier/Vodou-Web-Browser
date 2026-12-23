@@ -424,7 +424,7 @@ class AboutDialog(QDialog):
         # set, backs the current one up, stages + verifies the download, and
         # finishes on restart with automatic rollback. Kept as its own dialog
         # (updater_ui.py) -- see updater/ for the guarantees.
-        self.qt_update_btn = QPushButton(tr("Qt & WebEngine…"))
+        self.qt_update_btn = QPushButton(tr("Qt & WebEngine…").replace("&", "&&"))
         self.qt_update_btn.setToolTip(tr(
             "Check for a compatible Qt / PyQt6 / Qt WebEngine update, with "
             "backup and rollback. Shows current vs. available versions and a "
