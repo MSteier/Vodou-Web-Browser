@@ -347,6 +347,19 @@ def engine_versions() -> dict[str, str]:
     return info
 
 
+def _engine_pending() -> bool:
+    """True when an engine update is staged or was interrupted: the Qt &
+    WebEngine window is where it gets finished or discarded."""
+    try:
+        from updater import UpdateManager
+        pending = UpdateManager().pending() or {}
+        # A finished or rolled-back run leaves its status behind; ignore it.
+        return (pending.get("phase") == "staged"
+                or bool(pending.get("interrupted")))
+    except Exception:
+        return False
+
+
 class AboutDialog(QDialog):
     # (app_or_engine_updated, had_problems) — lets the main window update
     # its footer version tag after a one-click update run.
@@ -424,12 +437,13 @@ class AboutDialog(QDialog):
         # set, backs the current one up, stages + verifies the download, and
         # finishes on restart with automatic rollback. Kept as its own dialog
         # (updater_ui.py) -- see updater/ for the guarantees.
-        self.qt_update_btn = QPushButton(tr("Qt & WebEngine…"))
+        self.qt_update_btn = QPushButton(tr("Qt & WebEngine…").replace("&", "&&"))
         self.qt_update_btn.setToolTip(tr(
             "Check for a compatible Qt / PyQt6 / Qt WebEngine update, with "
             "backup and rollback. Shows current vs. available versions and a "
             "full diagnostics report."))
         self.qt_update_btn.clicked.connect(self._open_qt_updater)
+        self.qt_update_btn.setEnabled(False)
         buttons.addWidget(self.qt_update_btn)
 
         buttons.addStretch()
@@ -495,6 +509,7 @@ class AboutDialog(QDialog):
         """Enable the update button only when there is something to install."""
         self._new_version = vodou_ver
         self.update_btn.setEnabled(bool(vodou_ver or engine_ver))
+        self.qt_update_btn.setEnabled(bool(engine_ver) or _engine_pending())
         if vodou_ver:
             self._show_status(tr("Vodou {v} is available.").format(v=vodou_ver))
         elif engine_ver:
