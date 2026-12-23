@@ -107,6 +107,12 @@ dlg._set_available("9.0.0", None)
 assert dlg.update_btn.isEnabled() and not dlg.qt_update_btn.isEnabled()
 dlg._set_available(None, "9.9.9")
 assert dlg.qt_update_btn.isEnabled()
+from updater import UpdateManager
+for phase, want in (("done", False), ("rolled_back", False),
+                    ("staged", True), ("installing", True)):
+    UpdateManager()._write_status(phase)
+    assert about._engine_pending() is want, phase
+UpdateManager().discard()
 about._engine_pending = lambda: True      # a staged update can be finished
 dlg._set_available(None, None)
 assert dlg.qt_update_btn.isEnabled()

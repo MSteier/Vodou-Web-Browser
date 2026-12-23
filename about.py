@@ -352,7 +352,10 @@ def _engine_pending() -> bool:
     WebEngine window is where it gets finished or discarded."""
     try:
         from updater import UpdateManager
-        return bool(UpdateManager().pending())
+        pending = UpdateManager().pending() or {}
+        # A finished or rolled-back run leaves its status behind; ignore it.
+        return (pending.get("phase") == "staged"
+                or bool(pending.get("interrupted")))
     except Exception:
         return False
 
