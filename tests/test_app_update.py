@@ -104,7 +104,12 @@ dlg._checker.failed = True
 dlg._set_available(None, None)
 assert not dlg.update_btn.isEnabled() and "Couldn't" in dlg.status.text()
 dlg._set_available("9.0.0", None)
-assert dlg.update_btn.isEnabled()
+assert dlg.update_btn.isEnabled() and not dlg.qt_update_btn.isEnabled()
+dlg._set_available(None, "9.9.9")
+assert dlg.qt_update_btn.isEnabled()
+about._engine_pending = lambda: True      # a staged update can be finished
+dlg._set_available(None, None)
+assert dlg.qt_update_btn.isEnabled()
 
 updater = au.AutoUpdater()
 asked = []
