@@ -28,13 +28,17 @@ running inside the container. Works the same on Windows, macOS, and Linux.
 
 ## Tags
 - `latest` — most recent build (includes the built-in web viewer)
-- `1.54.18` — pinned version
+- `1.54.19` — pinned version
 
 Tags match Vodou's own version. A rebuild of the same Vodou version (a newer base
 image or security-patched system packages) gets a revision suffix instead:
 `1.54.10-r1`, `1.54.10-r2`, and so on. Same browser, updated image.
 
 ## Changelog
+- **1.54.19** — Automatic updates on desktop: a new version downloads with a
+  progress bar, shows what changed, and asks before restarting. The update
+  buttons in About are greyed out when there is nothing to install. Docker
+  users still update by pulling the newer image.
 - **1.54.18** — Security: passwords captured for the vault no longer pass
   through the page's JavaScript console, so they can't appear in DevTools.
   Capture now uses a private QWebChannel that exists only in Vodou's
