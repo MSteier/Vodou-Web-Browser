@@ -469,6 +469,7 @@ TRANSLATE_LANGUAGES = (
     "Japanese", "Russian", "Arabic", "Hindi", "Bengali", "Tamil", "Telugu",
     "Marathi", "Gujarati",
 )
+import app_update
 import celebrate
 import content_credentials
 import setting_protection
@@ -505,6 +506,7 @@ from about import (
     mark_engine_nagged,
     note_engine_outdated,
 )
+from update_ui import UpdateDialog
 from theme import (
     THEMES, apply_theme, build_palette, draw_muted_brand_mark, load_prefs,
     make_app_icon, save_prefs,
@@ -2108,6 +2110,17 @@ class BrowserWindow(QMainWindow):
         # stay silent. Re-run every 6 hours so a long-lived session still
         # notices an engine security update that lands mid-run.
         self._engine_nagged_this_session = False
+        self._app_updater = app_update.AutoUpdater(self)
+        self._app_updater.progress.connect(self._on_download_progress)
+        self._app_updater.ready.connect(self._on_download_ready)
+        self._app_updater.failed.connect(self._on_download_failed)
+        self._update_dialog = None
+        app_update.cleanup()
+        failed_update = app_update.take_error()
+        if failed_update:
+            QTimer.singleShot(1500, lambda: plain_message(
+                self, QMessageBox.Icon.Warning, "Update not applied",
+                "Vodou kept the previous version.\n\n" + failed_update))
         self._update_checker = UpdateChecker(self)
         self._update_checker.finished.connect(self._on_update_check)
         QTimer.singleShot(10000, self._update_checker.start)
@@ -3647,7 +3660,8 @@ class BrowserWindow(QMainWindow):
         with setHtml under the sentinel host — self-contained, no file on disk,
         no network."""
         view = self.add_tab()
-        view.page().setHtml(celebrate.html(APP_VERSION),
+        notes = app_update.take_summary(APP_VERSION)
+        view.page().setHtml(celebrate.html(APP_VERSION, notes),
                             QUrl(f"https://{SENTINEL_HOST}/updated"))
         celebrate.mark_seen(APP_VERSION)
 
@@ -3666,7 +3680,7 @@ class BrowserWindow(QMainWindow):
         if box.clickedButton() is restart:
             self._restart_app()
 
-    def _restart_app(self) -> None:
+    def _restart_app(self, command: tuple | None = None) -> None:
         """Relaunch Vodou (reopening the current tabs) and close this window."""
         self._write_session()          # snapshot the open tabs
         mark_restart()                 # new instance reopens them silently
@@ -3675,7 +3689,8 @@ class BrowserWindow(QMainWindow):
         # main() launches only after cleanup and releasing profile ownership.
         # Starting now would forward the new process back to this instance.
         args = [] if getattr(sys, "frozen", False) else [script]
-        self._relaunch_command = (sys.executable, args, str(Path(script).parent))
+        self._relaunch_command = command or (
+            sys.executable, args, str(Path(script).parent))
         self.close()
 
     def _accept_launch(self, text: str) -> None:
@@ -5035,7 +5050,51 @@ class BrowserWindow(QMainWindow):
             return  # keep whatever state the tag was in
         self.version_label.show_up_to_date(restart_needed=updated)
 
+    def show_app_update(self, version: str) -> None:
+        """Show the progress/summary window, downloading if needed."""
+        self._app_updater.start(version)
+        self._open_update_dialog()
+
+    def _open_update_dialog(self) -> None:
+        if self._update_dialog is None:
+            self._update_dialog = UpdateDialog(
+                self._app_updater, self._restart_for_update, self)
+        self._update_dialog.refresh()
+        if not self._app_updater.busy and not self._app_updater.is_ready:
+            self._update_dialog.status.setText(self._app_updater.message)
+        self._update_dialog.show()
+        self._update_dialog.raise_()
+
+    def _on_download_progress(self, percent: int, _message: str) -> None:
+        if percent >= 0 and self._app_updater.busy:
+            self.statusBar().showMessage(
+                f"Downloading Vodou update: {percent}%", 3000)
+
+    def _on_download_ready(self, version: str, _notes: str) -> None:
+        self.version_label.show_update_available(
+            f"Vodou v{version}, downloaded")
+        self._open_update_dialog()
+
+    def _on_download_failed(self, message: str) -> None:
+        self.statusBar().showMessage(f"Update not downloaded: {message}", 15000)
+
+    def _restart_for_update(self) -> None:
+        try:
+            command = self._app_updater.apply()
+        except app_update.UpdateError as exc:
+            plain_message(self, QMessageBox.Icon.Warning, "Update not applied",
+                          f"Nothing was changed.\n\n{exc}")
+            return
+        self._update_dialog.hide()
+        self._restart_app(command)
+
     def _on_update_check(self, vodou_ver, engine_ver) -> None:
+        # Fetch a new Vodou in the background; restarting is always asked.
+        if vodou_ver and not in_docker_image():
+            first = self._app_updater.version != vodou_ver
+            self._app_updater.start(vodou_ver)
+            if first:   # show the progress bar once; "Hide" keeps it quiet
+                self._open_update_dialog()
         if in_docker_image():
             # In Docker, Vodou and its engine both ship inside the image, so
             # either update means a newer image. Skip the daily engine popup
@@ -6636,6 +6695,9 @@ def _dispose_browser(window) -> None:
 
 
 def main() -> None:
+    # A freshly downloaded build installing itself: no window, no profile.
+    if sys.argv[1:2] == ["--apply-update"] and app_update.is_frozen():
+        sys.exit(app_update.run_apply_helper(sys.argv[2:4]))
     if sys.platform == "win32":
         import ctypes
         try:
