@@ -14,6 +14,7 @@ page appears exactly once per update and never again for the same version.
 from __future__ import annotations
 
 import json
+from html import escape
 from pathlib import Path
 
 _SEEN_FILE = Path.home() / ".vodou" / "version.json"
@@ -71,6 +72,10 @@ _PAGE = r"""<!doctype html><html><head><meta charset="utf-8">
   .ver{margin-top:20px;font:600 13px/1 "Cascadia Mono",Consolas,monospace;
     color:#9fb0ee;background:rgba(255,255,255,.09);
     border:1px solid rgba(255,255,255,.14);padding:9px 15px;border-radius:999px;}
+  .notes{margin-top:18px;max-width:640px;max-height:34vh;overflow:auto;
+    pointer-events:auto;text-align:left;white-space:pre-wrap;font-size:14px;
+    line-height:1.5;background:rgba(5,8,28,.82);padding:14px 18px;
+    border:1px solid rgba(255,255,255,.14);border-radius:14px;}
 </style></head><body>
 <canvas id="sky"></canvas>
 <div class="card">
@@ -78,7 +83,7 @@ _PAGE = r"""<!doctype html><html><head><meta charset="utf-8">
   <h1>Congratulations, you are running the latest version of Vodou!</h1>
   <p>Thanks for keeping your private browser up to date.</p>
   <div class="ver">v__VERSION__</div>
-</div>
+__NOTES__</div>
 <script>
 (function(){
   var c=document.getElementById('sky');
@@ -141,6 +146,11 @@ _PAGE = r"""<!doctype html><html><head><meta charset="utf-8">
 </body></html>"""
 
 
-def html(version: str) -> str:
-    """The self-contained celebration page for `version`."""
-    return _PAGE.replace("__VERSION__", version)
+def html(version: str, notes: str = "") -> str:
+    """The self-contained celebration page for `version`, with the update
+    summary when there is one. `notes` is external text, so it is escaped."""
+    block = (f'  <div class="notes"><b>What changed</b>\n\n'
+             f'{escape(notes[:4000])}</div>\n' if notes else "")
+    # Notes go in last so nothing inside them is treated as a token.
+    page = _PAGE.replace("__VERSION__", version)
+    return page.replace("__NOTES__", block)

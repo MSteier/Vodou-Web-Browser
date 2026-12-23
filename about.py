@@ -46,6 +46,7 @@ from PyQt6.QtWidgets import (
     QVBoxLayout,
 )
 
+import app_update
 from i18n import tr
 from theme import make_app_icon
 
@@ -251,16 +252,24 @@ class UpdateChecker(QObject):
         self._vodou: str | None = None
         self._engine: str | None = None
         self._pending = 0
+        self.failed = False   # true when Vodou's own check didn't get through
 
     def start(self) -> None:
         if self._pending:
             return  # a check is already in flight; don't stack another
         self._vodou = None
         self._engine = None
-        raw_about_url = _RAW_ABOUT_URL_TEMPLATE.format(
-            branch=_git_branch() or "master")
-        for url, handler in ((raw_about_url, self._parse_vodou),
-                             (_PYPI_JSON_URL, self._parse_engine)):
+        self.failed = False
+        if getattr(sys, "frozen", False):
+            # A packaged build can only install a published release, and its
+            # engine ships inside that release.
+            checks = ((app_update.RELEASE_API, self._parse_release),)
+        else:
+            raw_about_url = _RAW_ABOUT_URL_TEMPLATE.format(
+                branch=_git_branch() or "master")
+            checks = ((raw_about_url, self._parse_vodou),
+                      (_PYPI_JSON_URL, self._parse_engine))
+        for url, handler in checks:
             reply = self._nam.get(QNetworkRequest(QUrl(url)))
             self._pending += 1
             reply.finished.connect(
@@ -270,8 +279,12 @@ class UpdateChecker(QObject):
         try:
             if reply.error() == QNetworkReply.NetworkError.NoError:
                 handler(bytes(reply.readAll()).decode("utf-8", "replace"))
+            elif handler != self._parse_engine:
+                self.failed = True
         except Exception:
-            pass  # a failed check must never disturb the browser
+            # a failed check must never disturb the browser
+            if handler != self._parse_engine:
+                self.failed = True
         finally:
             reply.deleteLater()
             self._pending -= 1
@@ -282,6 +295,11 @@ class UpdateChecker(QObject):
         match = re.search(r'APP_VERSION\s*=\s*"([^"]+)"', text)
         if match and is_newer(match.group(1), APP_VERSION):
             self._vodou = match.group(1)
+
+    def _parse_release(self, text: str) -> None:
+        latest = app_update.parse_release(text).version
+        if is_newer(latest, APP_VERSION):
+            self._vodou = latest
 
     def _parse_engine(self, text: str) -> None:
         latest = json.loads(text)["info"]["version"]
@@ -398,7 +416,8 @@ class AboutDialog(QDialog):
             "One click updates every part: pulls the latest Vodou from "
             "GitHub, offers a verified engine update on restart, then "
             "re-downloads the malicious-site definitions"))
-        self.update_btn.clicked.connect(self._update_all)
+        self.update_btn.clicked.connect(self._on_update_clicked)
+        self.update_btn.setEnabled(False)
         buttons.addWidget(self.update_btn)
 
         # The coordinated Qt/PyQt6/WebEngine updater: resolves a compatible
@@ -457,6 +476,43 @@ class AboutDialog(QDialog):
                 lambda: QApplication.clipboard().setText(commands))
             buttons.insertWidget(0, copy_btn)
         outer.addLayout(buttons)
+        self._new_version: str | None = None
+        self._checker: UpdateChecker | None = None
+        if not in_docker_image():
+            self._check_for_updates()
+
+    def _check_for_updates(self) -> None:
+        self._show_status(tr("Checking for updates…"))
+        self._checker = UpdateChecker(self)
+        self._checker.finished.connect(self._set_available)
+        self._checker.start()
+
+    def _show_status(self, text: str) -> None:
+        self.status.setText(text)
+        self.status.show()
+
+    def _set_available(self, vodou_ver, engine_ver) -> None:
+        """Enable the update button only when there is something to install."""
+        self._new_version = vodou_ver
+        self.update_btn.setEnabled(bool(vodou_ver or engine_ver))
+        if vodou_ver:
+            self._show_status(tr("Vodou {v} is available.").format(v=vodou_ver))
+        elif engine_ver:
+            self._show_status(
+                tr("Engine {v} is available.").format(v=engine_ver))
+        elif self._checker is not None and self._checker.failed:
+            self._show_status(tr("Couldn't check for updates."))
+        else:
+            self._show_status(tr("Vodou is up to date."))
+
+    def _on_update_clicked(self) -> None:
+        show = getattr(self.parent(), "show_app_update", None)
+        if self._new_version and show is not None:
+            version = self._new_version
+            self.accept()   # the progress window must not sit under this one
+            show(version)
+        else:
+            self._update_all()
 
     def _open_qt_updater(self):
         """Open the coordinated Qt/PyQt6/WebEngine updater dialog. Imported
@@ -725,7 +781,6 @@ class AboutDialog(QDialog):
         self._finish()
 
     def _finish(self) -> None:
-        self.update_btn.setEnabled(True)
         self.update_btn.setText(tr("Update Vodou && engine…"))
         self.status.hide()
         # Only new code needs a restart; refreshed definitions take effect at
@@ -741,6 +796,8 @@ class AboutDialog(QDialog):
         # rather than scanning text for an English marker word, since the
         # text itself is translatable now.
         trouble = any(is_trouble for _, _, is_trouble in self._results)
+        # Stays greyed out after a clean run; lit again only to retry.
+        self.update_btn.setEnabled(trouble)
 
         # Only 2 parts can ever update (app, definitions), so there are only
         # 3 possible combinations once updated is True -- spelling each out
